@@ -25,14 +25,9 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def require_manager(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
-    key = os.getenv("DAIRYFLOW_MANAGER_KEY")
-    if not key:
-        raise HTTPException(503, "Set DAIRYFLOW_MANAGER_KEY in backend/.env and restart")
-    if not credentials or not (
-        secrets.compare_digest(credentials.credentials.encode(), key.encode())
-        or valid_session(credentials.credentials, key)
-    ):
-        raise HTTPException(401, "Manager key required", headers={"WWW-Authenticate": "Bearer"})
+    if not credentials or not valid_session(credentials.credentials):
+        raise HTTPException(401, "Sign in to continue", headers={"WWW-Authenticate": "Bearer"})
+
 
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_manager)], tags=["Dairy management"])

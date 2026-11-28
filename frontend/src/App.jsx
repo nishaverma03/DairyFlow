@@ -2,8 +2,8 @@
 import { useState, useEffect } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
-import { apiRequest, signOut } from "./api/dairyApi.js";
-import { ALLOWED_USERS } from "./auth/allowedUsers.js";
+import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
+
 
 import Navbar from "./components/layout/Navbar.jsx";
 import Footer from "./components/layout/Footer.jsx";
@@ -23,7 +23,7 @@ import ContactPage from "./pages/ContactPage.jsx";
 
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(
-    localStorage.getItem("dairyflowLoggedIn") === "true"
+    !!savedSession()
   );
 
   const [dark, setDark] = useState(
@@ -346,6 +346,8 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [loginError, setLoginError] = useState("");
 
   // Settings states
   const [managerName, setManagerName] = useState(
@@ -373,6 +375,27 @@ export default function App() {
       dark ? "dark" : "light"
     );
   }, [dark]);
+
+  // Keep the fixed session expiry across refreshes and tabs.
+  useEffect(() => {
+    let timer;
+    function syncSession() {
+      clearTimeout(timer);
+      const session = savedSession();
+      setLoggedIn(!!session);
+      if (session) timer = setTimeout(syncSession, Math.max(0, session.expires_at - Date.now()));
+    }
+    syncSession();
+    window.addEventListener("dairyflow-session", syncSession);
+    window.addEventListener("storage", syncSession);
+    window.addEventListener("focus", syncSession);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("dairyflow-session", syncSession);
+      window.removeEventListener("storage", syncSession);
+      window.removeEventListener("focus", syncSession);
+    };
+  }, []);
 
   // Save login
   useEffect(() => {
@@ -466,31 +489,21 @@ export default function App() {
           </div>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-
-              const normalizedEmail = email.trim().toLowerCase();
-
-              const matchedUser = ALLOWED_USERS.find(
-                (user) =>
-                  user.email.toLowerCase() === normalizedEmail &&
-                  user.password === password
-              );
-
-              if (!matchedUser) {
-                alert(
-                  "Invalid email or password. Please use an authorized DairyFlow account."
-                );
-                return;
+              if (signingIn) return;
+              setSigningIn(true);
+              setLoginError("");
+              try {
+                await signIn(email.trim(), password);
+                setPassword("");
+                setLoggedIn(true);
+                setPage("Home");
+              } catch (error) {
+                setLoginError(error.message);
+              } finally {
+                setSigningIn(false);
               }
-
-              localStorage.setItem(
-                "dairyflow_currentUser",
-                matchedUser.email
-              );
-
-              setLoggedIn(true);
-              setPage("Home");
             }}
           >
             <label className="block font-semibold text-gray-700 mb-2">
@@ -498,6 +511,7 @@ export default function App() {
             </label>
 
             <input
+              autoComplete="username"
               type="email"
               required
               value={email}
@@ -512,6 +526,7 @@ export default function App() {
 
             <div className="relative">
               <input
+                autoComplete="current-password"
                 type={showPassword ? "text" : "password"}
                 required
                 value={password}
@@ -529,11 +544,14 @@ export default function App() {
               </button>
             </div>
 
+            {loginError && <p role="alert" className="mt-4 text-red-700">{loginError}</p>}
+            <p className="mt-4 text-sm text-gray-500">Your session lasts 60 minutes.</p>
             <button
+              disabled={signingIn}
               type="submit"
               className="w-full mt-7 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold transition"
             >
-              Sign In
+              {signingIn ? "Signing in…" : "Sign In"}
             </button>
           </form>
 

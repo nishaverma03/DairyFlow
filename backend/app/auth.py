@@ -3,8 +3,10 @@ import os
 import secrets
 import time
 
+import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from pwdlib import PasswordHash
 from sqlalchemy import Integer, String, delete
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -12,7 +14,9 @@ from app.database import get_engine
 from app.models import Base
 
 router = APIRouter(prefix="/api/session", tags=["Sign in"])
-SESSION_SECONDS = 7 * 24 * 60 * 60
+SESSION_SECONDS = 60 * 60
+PASSWORDS = PasswordHash.recommended()
+DUMMY_HASH = PASSWORDS.hash(secrets.token_urlsafe(32))
 
 
 class ManagerSession(Base):
@@ -23,43 +27,66 @@ class ManagerSession(Base):
     expires_at: Mapped[int] = mapped_column(Integer)
 
 
-class SessionInput(BaseModel):
-    key: str = Field(min_length=1, max_length=1024)
+class LoginInput(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=1024)
 
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def valid_session(token, manager_key):
+def configuration():
+    email = os.getenv("ADMIN_EMAIL", "").strip().lower()
+    password_hash = os.getenv("ADMIN_PASSWORD_HASH", "")
+    secret = os.getenv("JWT_SECRET", "")
+    if not email or not password_hash or len(secret) < 32:
+        raise HTTPException(503, "Admin login is not configured. Set ADMIN_EMAIL, ADMIN_PASSWORD_HASH and JWT_SECRET in Railway.")
+    return email, password_hash, secret
+
+
+def valid_session(token):
+    email, password_hash, secret = configuration()
+    try:
+        claims = jwt.decode(
+            token, secret, algorithms=["HS256"],
+            audience="dairyflow-api", issuer="dairyflow",
+            options={"require": ["exp", "iat", "sub", "jti"]},
+        )
+    except jwt.InvalidTokenError:
+        return False
+    if claims["sub"] != email:
+        return False
     with Session(get_engine()) as db:
         saved = db.get(ManagerSession, digest(token))
-        return bool(
-            saved
-            and saved.expires_at > int(time.time())
-            and secrets.compare_digest(saved.manager_digest, digest(manager_key))
-        )
+        return bool(saved and saved.expires_at > int(time.time())
+                    and secrets.compare_digest(saved.manager_digest, digest(password_hash)))
 
 
 @router.post("")
-def create_session(body: SessionInput, response: Response):
-    key = os.getenv("DAIRYFLOW_MANAGER_KEY")
-    if not key:
-        raise HTTPException(503, "Manager access is not configured")
-    if not secrets.compare_digest(body.key.encode(), key.encode()):
-        raise HTTPException(401, "Manager key was rejected")
+def create_session(body: LoginInput, response: Response):
+    email, password_hash, secret = configuration()
+    email_matches = secrets.compare_digest(body.email.strip().lower().encode(), email.encode())
+    try:
+        matches = PASSWORDS.verify(body.password, password_hash if email_matches else DUMMY_HASH)
+    except Exception:
+        raise HTTPException(503, "Admin password hash is invalid")
+    if not email_matches or not matches:
+        raise HTTPException(401, "Email or password is incorrect")
     now = int(time.time())
-    token = secrets.token_urlsafe(48)
+    expires = now + SESSION_SECONDS
+    token = jwt.encode({
+        "sub": email, "iat": now, "exp": expires,
+        "jti": secrets.token_urlsafe(24),
+        "iss": "dairyflow", "aud": "dairyflow-api",
+    }, secret, algorithm="HS256")
     with Session(get_engine()) as db:
         db.execute(delete(ManagerSession).where(ManagerSession.expires_at <= now))
-        db.add(ManagerSession(
-            digest=digest(token),
-            manager_digest=digest(key),
-            expires_at=now + SESSION_SECONDS,
-        ))
+        db.add(ManagerSession(digest=digest(token),
+                             manager_digest=digest(password_hash), expires_at=expires))
         db.commit()
     response.headers["Cache-Control"] = "no-store"
-    return {"token": token, "expires_at": (now + SESSION_SECONDS) * 1000}
+    return {"token": token, "expires_at": expires * 1000}
 
 
 @router.delete("", status_code=204)
@@ -68,7 +95,6 @@ def end_session(request: Request):
     if authorization.startswith("Bearer "):
         with Session(get_engine()) as db:
             db.execute(delete(ManagerSession).where(
-                ManagerSession.digest == digest(authorization[7:])
-            ))
+                ManagerSession.digest == digest(authorization[7:])))
             db.commit()
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
