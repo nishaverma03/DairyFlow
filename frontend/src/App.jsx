@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest } from "./api/dairyApi.js";
 import { ALLOWED_USERS } from "./auth/allowedUsers.js";
@@ -93,8 +94,35 @@ export default function App() {
       }
     };
 
-    loadCustomers();
-  }, []);
+    if (loggedIn) loadCustomers();
+  }, [loggedIn]);
+
+  const [dailySummary, setDailySummary] = useState(null);
+  const [dailyError, setDailyError] = useState("");
+  useEffect(() => {
+    if (!loggedIn) return;
+    let active = true;
+    setDailySummary(null);
+    setDailyError("");
+    const day = localDay();
+    const [year, month] = day.split("-");
+    Promise.all([
+      apiRequest(`/api/reports/${year}/${Number(month)}`),
+      apiRequest(`/api/rates/${day}`),
+    ]).then(([report, rate]) => {
+      if (!active) return;
+      const entries = report.deliveries.filter(row => row.day === day);
+      setDailySummary({
+        milk: entries.filter(r=>r.status==="Present").reduce((sum,r)=>sum+Number(r.milk),0),
+        amount: entries.reduce((sum,r)=>sum+Math.round(Number(r.amount)*100),0)/100,
+        present:entries.filter(r=>r.status==="Present").length,
+        absent:entries.filter(r=>r.status==="Absent").length,
+      });
+      setTodayMilkRate(Number(rate.rate));
+      setMilkRateInput(String(rate.rate));
+    }).catch(e=>{if(active) setDailyError(e.message);});
+    return ()=>{active=false;};
+  }, [page, loggedIn, customers]);
 
   // Calendar
   const [calendarMonth, setCalendarMonth] = useState(
@@ -119,7 +147,7 @@ export default function App() {
     );
   }, [todayMilkRate]);
 
-  const saveTodayMilkRate = (event) => {
+  const saveTodayMilkRate = async (event) => {
     event.preventDefault();
 
     const nextRate = Number(milkRateInput);
@@ -133,6 +161,12 @@ export default function App() {
       return;
     }
 
+    try {
+      await apiRequest(`/api/rates/${localDay()}`, {method:"PUT", body:JSON.stringify({rate:nextRate})});
+    } catch (error) {
+      alert(error.message);
+      return;
+    }
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
@@ -388,30 +422,10 @@ export default function App() {
       String(customer.phone).includes(search)
   );
 
-  const totalMilk = customers.reduce(
-    (sum, customer) => sum + Number(customer.milk || 0),
-    0
-  );
-
-  const totalAmount = customers.reduce(
-    (sum, customer) =>
-      sum + Number(customer.milk || 0) * Number(customer.rate || 0),
-    0
-  );
-
-  const reportAttendance = customers.flatMap((customer) =>
-    getAttendanceRecords(customer.id)
-  );
-
-  const totalPresent = reportAttendance.filter(
-    (status) => status === "Present"
-  ).length;
-
-  const totalAbsent = reportAttendance.filter(
-    (status) => status === "Absent"
-  ).length;
-
-  /* THEME */
+  const totalMilk = dailySummary?.milk ?? 0;
+  const totalAmount = dailySummary?.amount ?? 0;
+  const totalPresent = dailySummary?.present ?? 0;
+  const totalAbsent = dailySummary?.absent ?? 0;
 
   const bg = dark
     ? "bg-gray-950 text-gray-100"
@@ -545,6 +559,8 @@ export default function App() {
       />
 
       <main key={page} className="df-screen w-full min-w-0 flex-1">
+        {dailyError && <p role="alert" className="px-4 py-3">Unable to load saved daily totals: {dailyError}</p>}
+        {!dailySummary && !dailyError && <p role="status" className="px-4 py-3">Loading saved daily totals…</p>}
         {page === "Home" && (
           <Home
             dark={dark}

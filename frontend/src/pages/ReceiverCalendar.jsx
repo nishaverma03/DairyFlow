@@ -49,8 +49,7 @@ const ReceiverCalendar = ({
         const nextRecords = {};
 
         attendanceList.forEach((record) => {
-          const day = String(record.day).padStart(2, "0");
-          const key = `${year}-${String(month + 1).padStart(2, "0")}-${day}`;
+          const key = String(record.day).slice(0, 10);
 
           nextRecords[key] = {
             status: record.status,

@@ -36,7 +36,7 @@ const CustomerProfile = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mt-8">
         <div className="p-4 rounded-xl bg-green-100 text-green-900">
-          <p className="text-sm">Today's Milk</p>
+          <p className="text-sm">Regular milk per delivery</p>
           <h2 className="text-2xl font-bold">
             {selectedCustomer.milk} L
           </h2>
@@ -50,7 +50,7 @@ const CustomerProfile = ({
         </div>
 
         <div className="p-4 rounded-xl bg-orange-100 text-orange-900">
-          <p className="text-sm">Today's Amount</p>
+          <p className="text-sm">Regular delivery price</p>
           <h2 className="text-2xl font-bold">
             ₹{(selectedCustomer.milk * selectedCustomer.rate).toFixed(2)}
           </h2>
