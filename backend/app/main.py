@@ -7,6 +7,7 @@ from app.api.management import router as management_router
 from app.api.routes import router
 from app.database import get_engine
 from app.models import Base
+from app.auth import router as session_router
 
 
 @asynccontextmanager
@@ -42,3 +43,5 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(management_router)
 
+
+app.include_router(session_router)

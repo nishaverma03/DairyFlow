@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
-import { apiRequest } from "./api/dairyApi.js";
+import { apiRequest, signOut } from "./api/dairyApi.js";
 import { ALLOWED_USERS } from "./auth/allowedUsers.js";
 
 import Navbar from "./components/layout/Navbar.jsx";
@@ -407,6 +407,7 @@ export default function App() {
   };
 
   const logout = () => {
+    signOut().catch(error => alert(error.message || "Signed out locally. Server session revocation failed."));
     setLoggedIn(false);
     setPage("Home");
     setSelectedCustomer(null);

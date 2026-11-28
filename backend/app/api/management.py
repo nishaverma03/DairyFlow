@@ -16,6 +16,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import valid_session
 from app.database import get_engine
 from app.models import Attendance, Customer, MilkRate
 from app.schemas import AttendanceInput, CustomerInput, CustomerView, RateInput
@@ -27,7 +28,10 @@ def require_manager(credentials: Annotated[HTTPAuthorizationCredentials | None, 
     key = os.getenv("DAIRYFLOW_MANAGER_KEY")
     if not key:
         raise HTTPException(503, "Set DAIRYFLOW_MANAGER_KEY in backend/.env and restart")
-    if not credentials or not secrets.compare_digest(credentials.credentials.encode(), key.encode()):
+    if not credentials or not (
+        secrets.compare_digest(credentials.credentials.encode(), key.encode())
+        or valid_session(credentials.credentials, key)
+    ):
         raise HTTPException(401, "Manager key required", headers={"WWW-Authenticate": "Bearer"})
 
 
