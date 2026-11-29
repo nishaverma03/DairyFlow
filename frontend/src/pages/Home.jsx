@@ -84,7 +84,7 @@ const Home = ({
       {/* UPDATED MILK PRICE CARD */}
 
       <div className={`rounded-2xl p-6 border shadow-sm ${card}`}>
-        <p className={muted}>Today's Milk Price (1 L)</p>
+        <p className={muted}>Regular milk per delivery Price (1 L)</p>
         {isEditingMilkRate ? (
           <form onSubmit={saveTodayMilkRate} className="mt-3 flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
@@ -191,7 +191,7 @@ const Home = ({
           <div className="df-receiver-totals mt-5 flex justify-between items-center">
             <div>
               <p className={`text-sm ${muted}`}>
-                Today's Milk
+                Regular milk per delivery
               </p>
 
               <p className="text-xl font-bold text-green-500">
@@ -201,7 +201,7 @@ const Home = ({
 
             <div className="text-right">
               <p className={`text-sm ${muted}`}>
-                Amount
+                Per delivery
               </p>
 
               <p className="text-xl font-bold">

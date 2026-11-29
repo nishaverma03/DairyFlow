@@ -16,6 +16,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import valid_session
 from app.database import get_engine
 from app.models import Attendance, Customer, MilkRate
 from app.schemas import AttendanceInput, CustomerInput, CustomerView, RateInput
@@ -24,11 +25,9 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def require_manager(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
-    key = os.getenv("DAIRYFLOW_MANAGER_KEY")
-    if not key:
-        raise HTTPException(503, "Set DAIRYFLOW_MANAGER_KEY in backend/.env and restart")
-    if not credentials or not secrets.compare_digest(credentials.credentials.encode(), key.encode()):
-        raise HTTPException(401, "Manager key required", headers={"WWW-Authenticate": "Bearer"})
+    if not credentials or not valid_session(credentials.credentials):
+        raise HTTPException(401, "Sign in to continue", headers={"WWW-Authenticate": "Bearer"})
+
 
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_manager)], tags=["Dairy management"])
@@ -183,13 +182,14 @@ def mark_attendance(
     )
 
     db.commit()
+    saved = db.get(Attendance, (customer_id, day))
 
     return {
         "customer_id": customer_id,
         "day": day,
         "status": body.status,
         "milk": milk_quantity,
-        "rate": customer.rate,
+        "rate": saved.rate,
     }
 
 
@@ -255,8 +255,23 @@ def monthly_report(year: Year, month: Month, db: DB):
     )
 
     customers = {}
+    deliveries = []
 
     for record, name in rows:
+        amount = Decimal("0.00")
+        if record.status == "Present":
+            amount = (record.milk * record.rate).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+        deliveries.append({
+            "customer_id": record.customer_id,
+            "name": name,
+            "day": record.day,
+            "status": record.status,
+            "milk": record.milk,
+            "rate": record.rate,
+            "amount": amount,
+        })
         item = customers.setdefault(
             record.customer_id,
             {
@@ -272,12 +287,7 @@ def monthly_report(year: Year, month: Month, db: DB):
         if record.status == "Present":
             item["present"] += 1
             item["litres"] += record.milk
-            item["amount"] += (
-                record.milk * record.rate
-            ).quantize(
-                Decimal("0.01"),
-                rounding=ROUND_HALF_UP,
-            )
+            item["amount"] += amount
         else:
             item["absent"] += 1
 
@@ -285,6 +295,7 @@ def monthly_report(year: Year, month: Month, db: DB):
         "year": year,
         "month": month,
         "customers": list(customers.values()),
+        "deliveries": deliveries,
         "total_litres": sum(
             item["litres"] for item in customers.values()
         ),

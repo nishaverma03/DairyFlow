@@ -7,6 +7,7 @@ from app.api.management import router as management_router
 from app.api.routes import router
 from app.database import get_engine
 from app.models import Base
+from app.auth import router as session_router
 
 
 @asynccontextmanager
@@ -30,6 +31,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
+        "https://dairyflow.nv200303.workers.dev",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ],
@@ -40,3 +42,6 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(management_router)
+
+
+app.include_router(session_router)
