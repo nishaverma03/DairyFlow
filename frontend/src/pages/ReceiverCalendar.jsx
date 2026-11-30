@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
@@ -172,36 +171,43 @@ const ReceiverCalendar = ({
   };
 
   return (
-    <div className={`w-full max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 ${bg}`}>
+    <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8 bg-white text-gray-900 min-h-screen">
+
+      {/* Back button */}
       <button
         onClick={() => setPage("Home")}
-        className="text-green-600 font-semibold mb-6"
+        className="text-green-600 font-semibold mb-6 hover:text-green-700"
       >
         ← Back to Milk Receivers
       </button>
 
-      <div className={`rounded-2xl border p-5 md:p-8 ${card}`}>
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 md:p-8 shadow-sm">
+
         {/* Header */}
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4">
+
           <div>
-            <h1 className="text-2xl md:text-3xl font-bold">
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">
               {selectedCustomer.name}
             </h1>
 
-            <p className={muted}>Attendance Calendar</p>
+            <p className="text-gray-500">
+              Attendance Calendar
+            </p>
 
-            <p className={`text-sm mt-1 ${muted}`}>
+            <p className="text-sm mt-1 text-gray-500">
               Regular milk quantity: {selectedCustomer.milk} L
             </p>
           </div>
 
           {/* Month and year selection */}
           <div className="grid grid-cols-2 sm:flex gap-2 items-center">
+
             <button
               onClick={() =>
                 setCalendarMonth(new Date(year, month - 1, 1))
               }
-              className={`px-3 py-2 rounded-lg text-sm ${button}`}
+              className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
               ← Previous
             </button>
@@ -213,7 +219,7 @@ const ReceiverCalendar = ({
                   new Date(year, Number(e.target.value), 1)
                 )
               }
-              className="px-3 py-2 rounded-lg border bg-white text-gray-900 text-sm"
+              className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm"
             >
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={i} value={i}>
@@ -231,7 +237,7 @@ const ReceiverCalendar = ({
                   new Date(Number(e.target.value), month, 1)
                 )
               }
-              className="px-3 py-2 rounded-lg border bg-white text-gray-900 text-sm"
+              className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm"
             >
               {Array.from({ length: 101 }, (_, i) => 2000 + i).map((y) => (
                 <option key={y} value={y}>
@@ -244,37 +250,48 @@ const ReceiverCalendar = ({
               onClick={() =>
                 setCalendarMonth(new Date(year, month + 1, 1))
               }
-              className={`px-3 py-2 rounded-lg text-sm ${button}`}
+              className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
               Next →
             </button>
+
           </div>
         </div>
 
         {/* Attendance summary */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-6">
-          <div className="rounded-xl bg-green-100 text-green-800 p-4">
-            <p>Present</p>
-            <h3 className="text-2xl font-bold">{presentCount}</h3>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-gray-600">Present</p>
+            <h3 className="text-2xl font-bold text-green-600">
+              {presentCount}
+            </h3>
           </div>
 
-          <div className="rounded-xl bg-red-100 text-red-800 p-4">
-            <p>Absent</p>
-            <h3 className="text-2xl font-bold">{absentCount}</h3>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-gray-600">Absent</p>
+            <h3 className="text-2xl font-bold text-red-600">
+              {absentCount}
+            </h3>
           </div>
 
-          <div className="rounded-xl bg-gray-100 text-gray-700 p-4">
-            <p>Not marked / Future</p>
-            <h3 className="text-2xl font-bold">{unmarkedCount}</h3>
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-gray-600">Not marked / Future</p>
+            <h3 className="text-2xl font-bold text-gray-700">
+              {unmarkedCount}
+            </h3>
           </div>
+
         </div>
 
+        {/* Loading */}
         {loading && (
           <p className="text-center text-gray-500 my-4">
             Loading attendance...
           </p>
         )}
 
+        {/* Error */}
         {error && !selectedDate && (
           <p className="text-red-600 bg-red-50 rounded-lg p-3 mb-4">
             {error}
@@ -283,6 +300,8 @@ const ReceiverCalendar = ({
 
         {/* Calendar */}
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-2 sm:p-4 shadow-sm">
+
+          {/* Weekdays */}
           <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
               (day) => (
@@ -296,13 +315,15 @@ const ReceiverCalendar = ({
             )}
           </div>
 
+          {/* Calendar dates */}
           <div className="grid grid-cols-7 gap-1 sm:gap-2">
+
             {cells.map((day, index) => {
               if (!day) {
                 return (
                   <div
                     key={`blank-${index}`}
-                    className="min-h-[65px] sm:min-h-[95px] rounded-lg bg-gray-50"
+                    className="min-h-[65px] sm:min-h-[95px] rounded-lg bg-white"
                   />
                 );
               }
@@ -320,11 +341,6 @@ const ReceiverCalendar = ({
                 date.getMonth() === today.getMonth() &&
                 date.getDate() === today.getDate();
 
-              // Present = Green. Absent and Unmarked = Red.
-              const tileStyle = isPresent
-                ? "border-green-500 bg-green-500 text-white"
-                : "border-red-500 bg-red-500 text-white";
-
               return (
                 <button
                   key={key}
@@ -336,67 +352,83 @@ const ReceiverCalendar = ({
                       ? "Future date"
                       : "Click to edit attendance"
                   }
-                  className={`min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 transition-all ${tileStyle} ${
-                    isToday ? "ring-2 ring-inset ring-blue-500" : ""
+                  className={`min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-gray-900 transition-all ${
+                    isPresent
+                      ? "bg-green-100 border-green-400"
+                      : isAbsent
+                      ? "bg-red-100 border-red-400"
+                      : "bg-white border-gray-200"
+                  } ${
+                    isToday ? "ring-2 ring-inset ring-blue-400" : ""
                   } ${
                     isFuture
-                      ? "cursor-not-allowed"
-                      : "cursor-pointer hover:shadow-md hover:border-green-500"
+                      ? "cursor-not-allowed opacity-60"
+                      : "cursor-pointer hover:shadow-md hover:brightness-95"
                   }`}
                 >
-                  <span className="text-xs sm:text-sm font-semibold">
+
+                  {/* Date number */}
+                  <span className="text-xs sm:text-sm font-semibold text-gray-800">
                     {day}
                   </span>
 
+                  {/* Present indicator */}
                   {isPresent && (
                     <>
-                      <span className="w-6 h-6 rounded-full bg-green-700 text-white flex items-center justify-center text-xs font-bold">
+                      <span className="w-6 h-6 rounded-full bg-green-200 text-green-800 border border-green-400 flex items-center justify-center text-xs font-bold">
                         P
                       </span>
 
-                      <span className="text-[10px] font-bold">
+                      <span className="text-[10px] font-semibold text-green-800">
                         {record.milk} L
                       </span>
                     </>
                   )}
 
+                  {/* Absent indicator */}
                   {isAbsent && (
-                    <span className="w-6 h-6 rounded-full bg-red-700 text-white flex items-center justify-center text-xs font-bold">
+                    <span className="w-6 h-6 rounded-full bg-red-200 text-red-800 border border-red-400 flex items-center justify-center text-xs font-bold">
                       A
                     </span>
                   )}
 
+                  {/* Unmarked date */}
                   {!isPresent && !isAbsent && (
                     <span className="h-6" />
                   )}
+
                 </button>
               );
             })}
+
           </div>
         </section>
 
         {/* Legend */}
-        <div className="flex flex-wrap gap-4 mt-6 text-sm">
+        <div className="flex flex-wrap gap-4 mt-6 text-sm text-gray-600">
+
           <span className="flex items-center gap-2">
-            <span className="w-4 h-4 rounded bg-green-500 inline-block" />
+            <span className="w-4 h-4 rounded bg-green-100 border border-green-400 inline-block" />
             Present
           </span>
 
           <span className="flex items-center gap-2">
-            <span className="w-4 h-4 rounded bg-red-500 inline-block" />
+            <span className="w-4 h-4 rounded bg-red-100 border border-red-400 inline-block" />
             Absent
           </span>
 
           <span className="flex items-center gap-2">
-            <span className="w-4 h-4 rounded bg-red-500 inline-block" />
+            <span className="w-4 h-4 rounded border border-gray-200 bg-white inline-block" />
             Unmarked
           </span>
+
         </div>
 
-        <p className={`mt-4 text-sm ${muted}`}>
+        <p className="mt-4 text-sm text-gray-500">
           Click a date to edit its attendance. Milk quantity can be
           customized only for the selected date.
         </p>
+
       </div>
 
       {/* Date editor popup */}
@@ -416,7 +448,10 @@ const ReceiverCalendar = ({
             aria-modal="true"
             aria-labelledby="attendance-editor-title"
           >
+
+            {/* Editor header */}
             <div className="flex justify-between items-start gap-3">
+
               <div>
                 <h2
                   id="attendance-editor-title"
@@ -450,21 +485,24 @@ const ReceiverCalendar = ({
               >
                 ×
               </button>
+
             </div>
 
             {/* Present / Absent selection */}
             <div className="mt-6">
+
               <label className="block text-sm font-semibold text-gray-800 mb-3">
                 Select Attendance
               </label>
 
               <div className="grid grid-cols-2 gap-3">
+
                 <button
                   type="button"
                   onClick={() => setStatus("Present")}
                   className={`py-3 rounded-xl border-2 font-bold transition ${
                     status === "Present"
-                      ? "bg-green-100 border-green-500 text-green-800"
+                      ? "bg-green-50 border-green-500 text-green-700"
                       : "bg-white border-gray-200 text-gray-600"
                   }`}
                 >
@@ -476,18 +514,20 @@ const ReceiverCalendar = ({
                   onClick={() => setStatus("Absent")}
                   className={`py-3 rounded-xl border-2 font-bold transition ${
                     status === "Absent"
-                      ? "bg-red-100 border-red-500 text-red-800"
+                      ? "bg-red-50 border-red-500 text-red-700"
                       : "bg-white border-gray-200 text-gray-600"
                   }`}
                 >
                   ✕ Absent
                 </button>
+
               </div>
             </div>
 
-            {/* Quantity shown only for selected date and Present */}
+            {/* Milk quantity */}
             {status === "Present" && (
               <div className="mt-5">
+
                 <label className="block text-sm font-semibold text-gray-800 mb-2">
                   Milk Quantity (Litres)
                 </label>
@@ -499,7 +539,7 @@ const ReceiverCalendar = ({
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                   placeholder="Enter milk quantity"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-300 text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500"
+                  className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500"
                 />
 
                 <p className="text-xs text-gray-500 mt-2">
@@ -507,16 +547,19 @@ const ReceiverCalendar = ({
                   Changing this value will not change the customer's
                   regular quantity or other dates.
                 </p>
+
               </div>
             )}
 
+            {/* Absent information */}
             {status === "Absent" && (
-              <div className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <div className="mt-5 rounded-lg bg-red-50 border border-red-100 p-3 text-sm text-red-700">
                 This customer will be marked absent. Milk quantity
                 for this date will be saved as 0 L.
               </div>
             )}
 
+            {/* Error */}
             {error && (
               <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
                 {error}
@@ -525,6 +568,7 @@ const ReceiverCalendar = ({
 
             {/* Save and Cancel */}
             <div className="flex gap-3 mt-6">
+
               <button
                 type="button"
                 onClick={saveAttendance}
@@ -541,14 +585,17 @@ const ReceiverCalendar = ({
                   setError("");
                 }}
                 disabled={saving}
-                className="flex-1 py-3 rounded-xl border border-gray-300 text-gray-700 font-semibold hover:bg-gray-100"
+                className="flex-1 py-3 rounded-xl border border-gray-300 bg-white text-gray-700 font-semibold hover:bg-gray-50"
               >
                 Cancel
               </button>
+
             </div>
+
           </div>
         </div>
       )}
+
     </div>
   );
 };
