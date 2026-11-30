@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
@@ -8,10 +7,13 @@ const ReceiverCalendar = ({
   calendarMonth,
   setCalendarMonth,
   dateKey,
+  bg,
+  card,
+  muted,
+  button,
 }) => {
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
-
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
 
@@ -26,7 +28,7 @@ const ReceiverCalendar = ({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  // Load attendance from backend
+  // Load saved attendance from backend.
   useEffect(() => {
     let cancelled = false;
 
@@ -76,46 +78,35 @@ const ReceiverCalendar = ({
     };
   }, [selectedCustomer.id, year, month]);
 
-  // Attendance counts
+  const receiverRecords = records;
+
+  // Attendance counts.
   let presentCount = 0;
   let absentCount = 0;
   let unmarkedCount = 0;
 
   for (let day = 1; day <= daysInMonth; day++) {
     const key = dateKey(new Date(year, month, day));
-    const record = records[key];
+    const record = receiverRecords[key];
 
-    if (record?.status === "Present") {
-      presentCount++;
-    } else if (record?.status === "Absent") {
-      absentCount++;
-    } else {
-      unmarkedCount++;
-    }
+    if (record?.status === "Present") presentCount++;
+    else if (record?.status === "Absent") absentCount++;
+    else unmarkedCount++;
   }
 
-  // Create calendar cells
+  // Calendar cells.
   const cells = [];
 
-  for (let i = 0; i < firstDay; i++) {
-    cells.push(null);
-  }
+  for (let i = 0; i < firstDay; i++) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day++) cells.push(day);
+  while (cells.length % 7 !== 0) cells.push(null);
 
-  for (let day = 1; day <= daysInMonth; day++) {
-    cells.push(day);
-  }
-
-  while (cells.length % 7 !== 0) {
-    cells.push(null);
-  }
-
-  // Open attendance editor
+  // Open editor only when a date is clicked.
   const openEditor = (date) => {
     const key = dateKey(date);
-    const existing = records[key];
+    const existing = receiverRecords[key];
 
     setSelectedDate(date);
-
     setStatus(existing?.status || "Present");
 
     setQuantity(
@@ -129,7 +120,7 @@ const ReceiverCalendar = ({
     setError("");
   };
 
-  // Save attendance
+  // Save attendance and daily milk quantity.
   const saveAttendance = async () => {
     if (!selectedDate) return;
 
@@ -184,7 +175,6 @@ const ReceiverCalendar = ({
 
       {/* Back button */}
       <button
-        type="button"
         onClick={() => setPage("Home")}
         className="text-green-600 font-semibold mb-6 hover:text-green-700"
       >
@@ -214,7 +204,6 @@ const ReceiverCalendar = ({
           <div className="grid grid-cols-2 sm:flex gap-2 items-center">
 
             <button
-              type="button"
               onClick={() =>
                 setCalendarMonth(new Date(year, month - 1, 1))
               }
@@ -258,7 +247,6 @@ const ReceiverCalendar = ({
             </select>
 
             <button
-              type="button"
               onClick={() =>
                 setCalendarMonth(new Date(year, month + 1, 1))
               }
@@ -273,21 +261,21 @@ const ReceiverCalendar = ({
         {/* Attendance summary */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-6">
 
-          <div className="rounded-xl border border-gray-200 bg-green-50 p-4">
-            <p className="text-green-700">Present</p>
-            <h3 className="text-2xl font-bold text-green-700">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-gray-600">Present</p>
+            <h3 className="text-2xl font-bold text-green-600">
               {presentCount}
             </h3>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-red-50 p-4">
-            <p className="text-red-700">Absent</p>
-            <h3 className="text-2xl font-bold text-red-700">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <p className="text-gray-600">Absent</p>
+            <h3 className="text-2xl font-bold text-red-600">
               {absentCount}
             </h3>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-gray-100 p-4">
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
             <p className="text-gray-600">Not marked / Future</p>
             <h3 className="text-2xl font-bold text-gray-700">
               {unmarkedCount}
@@ -335,17 +323,14 @@ const ReceiverCalendar = ({
                 return (
                   <div
                     key={`blank-${index}`}
-                    className="min-h-[65px] sm:min-h-[95px] rounded-lg"
-                    style={{
-                      backgroundColor: "#ffffff",
-                    }}
+                    className="min-h-[65px] sm:min-h-[95px] rounded-lg bg-white"
                   />
                 );
               }
 
               const date = new Date(year, month, day);
               const key = dateKey(date);
-              const record = records[key];
+              const record = receiverRecords[key];
 
               const isPresent = record?.status === "Present";
               const isAbsent = record?.status === "Absent";
@@ -355,16 +340,6 @@ const ReceiverCalendar = ({
                 date.getFullYear() === today.getFullYear() &&
                 date.getMonth() === today.getMonth() &&
                 date.getDate() === today.getDate();
-
-              // Exact background color for each attendance state
-              const cellBackground = isPresent
-                ? "#00c853"
-                : isAbsent
-                ? "#ff2938"
-                : "#ffffff";
-
-              const cellTextColor =
-                isPresent || isAbsent ? "#ffffff" : "#1f2937";
 
               return (
                 <button
@@ -377,30 +352,34 @@ const ReceiverCalendar = ({
                       ? "Future date"
                       : "Click to edit attendance"
                   }
-                  style={{
-                    backgroundColor: cellBackground,
-                    color: cellTextColor,
-                    border: isToday
-                      ? "2px solid #3b82f6"
-                      : "1px solid #e5e7eb",
-                    opacity: isFuture ? 0.6 : 1,
-                  }}
-                  className="min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer hover:shadow-sm disabled:cursor-not-allowed"
+                  className={`min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-gray-900 transition-all ${
+                    isPresent
+                      ? "bg-green-100 border-green-400"
+                      : isAbsent
+                      ? "bg-red-100 border-red-400"
+                      : "bg-white border-gray-200"
+                  } ${
+                    isToday ? "ring-2 ring-inset ring-blue-400" : ""
+                  } ${
+                    isFuture
+                      ? "cursor-not-allowed opacity-60"
+                      : "cursor-pointer hover:shadow-md hover:brightness-95"
+                  }`}
                 >
 
                   {/* Date number */}
-                  <span className="text-xs sm:text-sm font-semibold">
+                  <span className="text-xs sm:text-sm font-semibold text-gray-800">
                     {day}
                   </span>
 
                   {/* Present indicator */}
                   {isPresent && (
                     <>
-                      <span className="w-6 h-6 rounded-full bg-green-800 text-white flex items-center justify-center text-xs font-bold">
+                      <span className="w-6 h-6 rounded-full bg-green-200 text-green-800 border border-green-400 flex items-center justify-center text-xs font-bold">
                         P
                       </span>
 
-                      <span className="text-[10px] font-semibold">
+                      <span className="text-[10px] font-semibold text-green-800">
                         {record.milk} L
                       </span>
                     </>
@@ -408,12 +387,12 @@ const ReceiverCalendar = ({
 
                   {/* Absent indicator */}
                   {isAbsent && (
-                    <span className="w-6 h-6 rounded-full bg-red-800 text-white flex items-center justify-center text-xs font-bold">
+                    <span className="w-6 h-6 rounded-full bg-red-200 text-red-800 border border-red-400 flex items-center justify-center text-xs font-bold">
                       A
                     </span>
                   )}
 
-                  {/* Unmarked indicator */}
+                  {/* Unmarked date */}
                   {!isPresent && !isAbsent && (
                     <span className="h-6" />
                   )}
@@ -429,26 +408,17 @@ const ReceiverCalendar = ({
         <div className="flex flex-wrap gap-4 mt-6 text-sm text-gray-600">
 
           <span className="flex items-center gap-2">
-            <span
-              className="w-4 h-4 rounded inline-block"
-              style={{ backgroundColor: "#00c853" }}
-            />
+            <span className="w-4 h-4 rounded bg-green-100 border border-green-400 inline-block" />
             Present
           </span>
 
           <span className="flex items-center gap-2">
-            <span
-              className="w-4 h-4 rounded inline-block"
-              style={{ backgroundColor: "#ff2938" }}
-            />
+            <span className="w-4 h-4 rounded bg-red-100 border border-red-400 inline-block" />
             Absent
           </span>
 
           <span className="flex items-center gap-2">
-            <span
-              className="w-4 h-4 rounded border border-gray-200 inline-block"
-              style={{ backgroundColor: "#ffffff" }}
-            />
+            <span className="w-4 h-4 rounded border border-gray-200 bg-white inline-block" />
             Unmarked
           </span>
 
@@ -530,14 +500,11 @@ const ReceiverCalendar = ({
                 <button
                   type="button"
                   onClick={() => setStatus("Present")}
-                  style={{
-                    backgroundColor:
-                      status === "Present" ? "#dcfce7" : "#ffffff",
-                    borderColor:
-                      status === "Present" ? "#22c55e" : "#e5e7eb",
-                    color: "#15803d",
-                  }}
-                  className="py-3 rounded-xl border-2 font-bold transition"
+                  className={`py-3 rounded-xl border-2 font-bold transition ${
+                    status === "Present"
+                      ? "bg-green-50 border-green-500 text-green-700"
+                      : "bg-white border-gray-200 text-gray-600"
+                  }`}
                 >
                   ✓ Present
                 </button>
@@ -545,14 +512,11 @@ const ReceiverCalendar = ({
                 <button
                   type="button"
                   onClick={() => setStatus("Absent")}
-                  style={{
-                    backgroundColor:
-                      status === "Absent" ? "#fee2e2" : "#ffffff",
-                    borderColor:
-                      status === "Absent" ? "#ef4444" : "#e5e7eb",
-                    color: "#b91c1c",
-                  }}
-                  className="py-3 rounded-xl border-2 font-bold transition"
+                  className={`py-3 rounded-xl border-2 font-bold transition ${
+                    status === "Absent"
+                      ? "bg-red-50 border-red-500 text-red-700"
+                      : "bg-white border-gray-200 text-gray-600"
+                  }`}
                 >
                   ✕ Absent
                 </button>
