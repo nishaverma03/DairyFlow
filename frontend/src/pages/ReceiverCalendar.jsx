@@ -57,9 +57,7 @@ const ReceiverCalendar = ({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(
-            err.message || "Unable to load attendance."
-          );
+          setError(err.message || "Unable to load attendance.");
         }
       } finally {
         if (!cancelled) {
@@ -75,7 +73,7 @@ const ReceiverCalendar = ({
     };
   }, [selectedCustomer.id, year, month]);
 
-  // Attendance summary.
+  // Attendance counts.
   let presentCount = 0;
   let absentCount = 0;
   let unmarkedCount = 0;
@@ -93,7 +91,7 @@ const ReceiverCalendar = ({
     }
   }
 
-  // Calendar cells.
+  // Generate calendar cells.
   const cells = [];
 
   for (let i = 0; i < firstDay; i++) {
@@ -108,24 +106,29 @@ const ReceiverCalendar = ({
     cells.push(null);
   }
 
-  // CLICK DATE:
-  // Unmarked -> Present (Green)
-  // Present -> Absent (Red)
-  // Absent -> Present (Green)
+  // Click cycle:
+  // White -> Green -> Red -> White.
   const toggleAttendance = async (date) => {
     const key = dateKey(date);
 
-    if (loading || savingDate) return;
+    if (savingDate || loading || date > today) return;
 
     const existing = records[key];
 
-    const nextStatus =
-      existing?.status === "Present"
-        ? "Absent"
-        : "Present";
+    let nextStatus;
 
-    const milkQuantity =
-      Number(selectedCustomer.milk ?? 1);
+    if (!existing || existing.status === "Unmarked") {
+      nextStatus = "Present";
+    } else if (existing.status === "Present") {
+      nextStatus = "Absent";
+    } else {
+      nextStatus = "Unmarked";
+    }
+
+    const milk =
+      nextStatus === "Present"
+        ? Number(selectedCustomer.milk || 1)
+        : null;
 
     setSavingDate(key);
     setError("");
@@ -137,29 +140,29 @@ const ReceiverCalendar = ({
           method: "PUT",
           body: JSON.stringify({
             status: nextStatus,
-            milk:
-              nextStatus === "Present"
-                ? milkQuantity
-                : null,
+            milk,
           }),
         }
       );
 
-      setRecords((previous) => ({
-        ...previous,
-        [key]: {
-          status: result?.status || nextStatus,
-          milk:
-            result?.milk ??
-            (nextStatus === "Present"
-              ? milkQuantity
-              : 0),
-          rate: result?.rate ?? selectedCustomer.rate,
-        },
-      }));
+      setRecords((previous) => {
+        const updated = { ...previous };
+
+        if (nextStatus === "Unmarked") {
+          delete updated[key];
+        } else {
+          updated[key] = {
+            status: result.status || nextStatus,
+            milk: result.milk ?? (milk || 0),
+            rate: result.rate ?? selectedCustomer.rate,
+          };
+        }
+
+        return updated;
+      });
     } catch (err) {
       setError(
-        err.message || "Unable to save attendance."
+        err.message || "Unable to update attendance."
       );
     } finally {
       setSavingDate(null);
@@ -201,9 +204,7 @@ const ReceiverCalendar = ({
 
             <button
               onClick={() =>
-                setCalendarMonth(
-                  new Date(year, month - 1, 1)
-                )
+                setCalendarMonth(new Date(year, month - 1, 1))
               }
               className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
@@ -214,21 +215,16 @@ const ReceiverCalendar = ({
               value={month}
               onChange={(e) =>
                 setCalendarMonth(
-                  new Date(
-                    year,
-                    Number(e.target.value),
-                    1
-                  )
+                  new Date(year, Number(e.target.value), 1)
                 )
               }
               className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm"
             >
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={i} value={i}>
-                  {new Date(2000, i, 1).toLocaleString(
-                    "en-IN",
-                    { month: "long" }
-                  )}
+                  {new Date(2000, i, 1).toLocaleString("en-IN", {
+                    month: "long",
+                  })}
                 </option>
               ))}
             </select>
@@ -237,19 +233,12 @@ const ReceiverCalendar = ({
               value={year}
               onChange={(e) =>
                 setCalendarMonth(
-                  new Date(
-                    Number(e.target.value),
-                    month,
-                    1
-                  )
+                  new Date(Number(e.target.value), month, 1)
                 )
               }
               className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm"
             >
-              {Array.from(
-                { length: 101 },
-                (_, i) => 2000 + i
-              ).map((y) => (
+              {Array.from({ length: 101 }, (_, i) => 2000 + i).map((y) => (
                 <option key={y} value={y}>
                   {y}
                 </option>
@@ -258,9 +247,7 @@ const ReceiverCalendar = ({
 
             <button
               onClick={() =>
-                setCalendarMonth(
-                  new Date(year, month + 1, 1)
-                )
+                setCalendarMonth(new Date(year, month + 1, 1))
               }
               className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
@@ -274,23 +261,21 @@ const ReceiverCalendar = ({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-6">
 
           <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-            <p className="text-green-800">Present</p>
+            <p className="text-green-700">Present</p>
             <h3 className="text-2xl font-bold text-green-700">
               {presentCount}
             </h3>
           </div>
 
           <div className="rounded-xl border border-red-200 bg-red-50 p-4">
-            <p className="text-red-800">Absent</p>
+            <p className="text-red-700">Absent</p>
             <h3 className="text-2xl font-bold text-red-700">
               {absentCount}
             </h3>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-            <p className="text-gray-600">
-              Not marked / Future
-            </p>
+            <p className="text-gray-600">Not marked / Future</p>
             <h3 className="text-2xl font-bold text-gray-700">
               {unmarkedCount}
             </h3>
@@ -317,22 +302,16 @@ const ReceiverCalendar = ({
 
           {/* Weekdays */}
           <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2">
-            {[
-              "Sun",
-              "Mon",
-              "Tue",
-              "Wed",
-              "Thu",
-              "Fri",
-              "Sat",
-            ].map((day) => (
-              <div
-                key={day}
-                className="py-2 text-center text-[10px] sm:text-xs font-bold uppercase text-gray-500"
-              >
-                {day}
-              </div>
-            ))}
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+              (day) => (
+                <div
+                  key={day}
+                  className="py-2 text-center text-[10px] sm:text-xs font-bold uppercase text-gray-500"
+                >
+                  {day}
+                </div>
+              )
+            )}
           </div>
 
           {/* Calendar dates */}
@@ -350,37 +329,27 @@ const ReceiverCalendar = ({
 
               const date = new Date(year, month, day);
               const key = dateKey(date);
-
               const record = records[key];
 
-              const isPresent =
-                record?.status === "Present";
-
-              const isAbsent =
-                record?.status === "Absent";
+              const isPresent = record?.status === "Present";
+              const isAbsent = record?.status === "Absent";
 
               const isFuture = date > today;
-
               const isToday =
                 date.getFullYear() === today.getFullYear() &&
                 date.getMonth() === today.getMonth() &&
                 date.getDate() === today.getDate();
 
-              // Calendar background colors.
-              let dateStyle =
+              // Default is ALWAYS white.
+              let colorClass =
                 "bg-white text-gray-900 border-gray-200";
 
               if (isPresent) {
-                dateStyle =
+                colorClass =
                   "bg-green-500 text-white border-green-600";
               } else if (isAbsent) {
-                dateStyle =
+                colorClass =
                   "bg-red-500 text-white border-red-600";
-              }
-
-              if (isToday) {
-                dateStyle +=
-                  " ring-2 ring-inset ring-blue-500";
               }
 
               return (
@@ -393,16 +362,33 @@ const ReceiverCalendar = ({
                     isFuture
                       ? "Future date"
                       : isPresent
-                      ? "Present - Click to mark Absent"
+                      ? "Present - click to mark Absent"
                       : isAbsent
-                      ? "Absent - Click to mark Present"
-                      : "Unmarked - Click to mark Present"
+                      ? "Absent - click to clear"
+                      : "Unmarked - click to mark Present"
                   }
-                  className={`min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 transition-all ${dateStyle} ${
-                    isFuture
-                      ? "cursor-not-allowed opacity-60"
-                      : "cursor-pointer hover:shadow-md hover:scale-[1.02]"
-                  }`}
+                  className={`
+                    min-w-0 min-h-[65px] sm:min-h-[95px]
+                    rounded-lg sm:rounded-xl border p-1.5 sm:p-2
+                    flex flex-col items-center justify-center gap-1
+                    transition-all duration-200
+                    ${colorClass}
+                    ${
+                      isToday
+                        ? "ring-2 ring-inset ring-blue-500"
+                        : ""
+                    }
+                    ${
+                      isFuture
+                        ? "cursor-not-allowed opacity-50"
+                        : "cursor-pointer hover:brightness-95"
+                    }
+                    ${
+                      savingDate === key
+                        ? "opacity-50 cursor-wait"
+                        : ""
+                    }
+                  `}
                 >
 
                   {/* Date number */}
@@ -410,38 +396,29 @@ const ReceiverCalendar = ({
                     {day}
                   </span>
 
-                  {/* Saving indicator */}
-                  {savingDate === key && (
-                    <span className="text-[10px] font-semibold">
-                      Saving...
-                    </span>
-                  )}
-
                   {/* Present */}
-                  {isPresent && savingDate !== key && (
+                  {isPresent && (
                     <>
                       <span className="w-6 h-6 rounded-full bg-green-700 text-white flex items-center justify-center text-xs font-bold">
                         P
                       </span>
 
-                      <span className="text-[10px] font-bold">
+                      <span className="text-[10px] font-semibold">
                         {record.milk} L
                       </span>
                     </>
                   )}
 
                   {/* Absent */}
-                  {isAbsent && savingDate !== key && (
+                  {isAbsent && (
                     <span className="w-6 h-6 rounded-full bg-red-700 text-white flex items-center justify-center text-xs font-bold">
                       A
                     </span>
                   )}
 
                   {/* Unmarked */}
-                  {!isPresent && !isAbsent && savingDate !== key && (
-                    <span className="text-[10px] text-gray-400">
-                      Unmarked
-                    </span>
+                  {!isPresent && !isAbsent && (
+                    <span className="h-6" />
                   )}
 
                 </button>
@@ -455,11 +432,6 @@ const ReceiverCalendar = ({
         <div className="flex flex-wrap gap-4 mt-6 text-sm text-gray-600">
 
           <span className="flex items-center gap-2">
-            <span className="w-4 h-4 rounded bg-white border border-gray-300 inline-block" />
-            Unmarked
-          </span>
-
-          <span className="flex items-center gap-2">
             <span className="w-4 h-4 rounded bg-green-500 inline-block" />
             Present
           </span>
@@ -469,13 +441,17 @@ const ReceiverCalendar = ({
             Absent
           </span>
 
+          <span className="flex items-center gap-2">
+            <span className="w-4 h-4 rounded border border-gray-300 bg-white inline-block" />
+            Unmarked
+          </span>
+
         </div>
 
         <p className="mt-4 text-sm text-gray-500">
-          Click any date to mark attendance. First click marks
-          Present, second click marks Absent. Clicking again
-          changes it back to Present. All changes are saved
-          automatically.
+          Click a date once to mark Present (Green).
+          Click again to mark Absent (Red).
+          Click again to clear attendance (White).
         </p>
 
       </div>
