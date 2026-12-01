@@ -1,3 +1,4 @@
+import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
 
 import { useState, useEffect } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
@@ -30,9 +31,14 @@ export default function App() {
     localStorage.getItem("dairyflow_theme") === "dark"
   );
 
-  const [page, setPage] = useState("Home");
-  const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [module, setModule] = useState("");
+  const [page, setPage] = useState(() => initialNavigation().page);
+  const [selectedCustomer, setSelectedCustomer] = useState(() => initialNavigation().customer);
+  const [module, setModule] = useState(() => initialNavigation().module);
+
+  useNavigationHistory({
+    page, customer: selectedCustomer, module, loggedIn,
+    setPage, setCustomer: setSelectedCustomer, setModule,
+  });
   const [search, setSearch] = useState("");
 
   const [todayMilkRate, setTodayMilkRate] = useState(() => {
@@ -434,6 +440,7 @@ export default function App() {
   };
 
   const goBack = () => {
+    if (returnToPreviousScreen()) return;
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
