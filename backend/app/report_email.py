@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from app.api.management import monthly_report, require_manager
 from app.attendance_automation import IST, insert_for
 from app.database import get_engine
+from app.email_template import report_html
 from app.models import Base
 
 log = logging.getLogger(__name__)
@@ -146,6 +147,7 @@ def send_monthly_report(year, month, key, test=False):
                 f"Total purchase amount: INR {report['total_amount']:.2f}\n\n"
                 "The attached Excel file contains buyer totals and delivery details."
             ),
+            "htmlContent": report_html(report, year, month, test=test),
             "attachment": [{"name": f"DairyFlow-{period}.xlsx",
                             "content": base64.b64encode(attachment).decode("ascii")}],
         }
