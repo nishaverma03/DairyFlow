@@ -11,7 +11,7 @@ const AdminReceivers = ({
   setNewCustomerMilk,
   addCustomer,
   removeCustomer,
-  removingCustomer,
+  removingCustomer = null,
   bg,
   card,
   muted,

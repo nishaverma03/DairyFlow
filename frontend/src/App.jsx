@@ -647,6 +647,7 @@ export default function App() {
             setNewCustomerMilk={setNewCustomerMilk}
             addCustomer={addCustomer}
             removeCustomer={removeCustomer}
+              removingCustomer={removingCustomer}
             bg={bg}
             card={card}
             muted={muted}
