@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
 const getToday = () => {
@@ -25,13 +25,24 @@ const AdminAttendance = ({
   const [loading, setLoading] = useState(false);
   const [savingCustomer, setSavingCustomer] = useState(null);
   const [error, setError] = useState("");
+  const saveInProgress = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   // Load attendance records for selected month and date
   useEffect(() => {
     let cancelled = false;
 
     const loadAttendance = async () => {
-      if (!selectedDate) return;
+      setEntries({});
+      if (!selectedDate) {
+        setLoading(false);
+        return;
+      }
 
       setLoading(true);
       setError("");
@@ -117,6 +128,8 @@ const AdminAttendance = ({
 
   // Save attendance and daily milk quantity
   const saveEntry = async (customer) => {
+    if (saveInProgress.current || loading || !selectedDate) return;
+    const savedDate = selectedDate;
     const entry = entries[customer.id];
 
     if (!entry) return;
@@ -139,12 +152,13 @@ const AdminAttendance = ({
       return;
     }
 
+    saveInProgress.current = true;
     try {
       setSavingCustomer(customer.id);
       setError("");
 
       const result = await apiRequest(
-        `/api/customers/${customer.id}/attendance/${selectedDate}`,
+        `/api/customers/${customer.id}/attendance/${savedDate}`,
         {
           method: "PUT",
           body: JSON.stringify({
@@ -157,6 +171,7 @@ const AdminAttendance = ({
         }
       );
 
+      if (!mounted.current) return;
       setEntries((current) => ({
         ...current,
         [customer.id]: {
@@ -166,12 +181,13 @@ const AdminAttendance = ({
         },
       }));
 
-      alert(`${customer.name}'s daily milk entry saved!`);
+      alert(`${customer.name}'s entry for ${savedDate} was saved.`);
     } catch (err) {
       console.error("Failed to save attendance:", err);
-      alert(err.message || "Unable to save daily milk entry.");
+      if (mounted.current) alert(err.message || "Unable to save daily milk entry.");
     } finally {
-      setSavingCustomer(null);
+      saveInProgress.current = false;
+      if (mounted.current) setSavingCustomer(null);
     }
   };
 
@@ -229,8 +245,9 @@ const AdminAttendance = ({
 
           <input
             type="date"
+            disabled={savingCustomer !== null}
             value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
+            onChange={(e) => { if (!saveInProgress.current) setSelectedDate(e.target.value); }}
             className="border rounded-xl px-4 py-3 text-gray-800"
           />
         </div>
@@ -286,6 +303,11 @@ const AdminAttendance = ({
           </p>
         </div>
 
+        {savingCustomer !== null && (
+          <p role="status" className="px-5 py-3">
+            Saving the entry for {selectedDate}. You can change dates when saving finishes.
+          </p>
+        )}
         {loading ? (
           <div className="p-8 text-center">
             Loading daily milk records...
@@ -337,6 +359,7 @@ const AdminAttendance = ({
                     </label>
 
                     <select
+                      disabled={savingCustomer !== null}
                       value={entry.status}
                       onChange={(e) =>
                         updateStatus(customer.id, e.target.value)
@@ -361,7 +384,7 @@ const AdminAttendance = ({
                       max="999999.999"
                       step="0.001"
                       value={entry.milk}
-                      disabled={entry.status === "Absent"}
+                      disabled={entry.status === "Absent" || savingCustomer !== null}
                       onChange={(e) =>
                         updateMilkQuantity(
                           customer.id,
@@ -393,7 +416,7 @@ const AdminAttendance = ({
                     <button
                       onClick={() => saveEntry(customer)}
                       disabled={
-                        savingCustomer === customer.id ||
+                        savingCustomer !== null || loading || !selectedDate ||
                         !entry.status
                       }
                       className="w-full bg-green-600 hover:bg-green-700 disabled:bg-gray-400 text-white font-semibold rounded-lg px-4 py-3"
