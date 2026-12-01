@@ -75,3 +75,24 @@ Existing buyers begin tracking on first deployment of this feature.
 New buyers begin on the date they are created. Removed buyers are excluded.
 The database remembers progress and catches up after service downtime.
 Keep the Railway backend running for timely marking.
+
+## Monthly report email
+
+Configure BREVO_API_KEY, REPORT_SENDER_EMAIL (verified in Brevo), and
+REPORT_ADMIN_EMAIL privately in Railway. The running backend checks every
+30 seconds and sends the current month's Excel report on the final calendar
+date at 23:55 Asia/Kolkata time. Keep the backend running during this window.
+The report uses the same saved deliveries and rounded amounts as the website.
+Entries added after sending are available in the website's later downloads.
+
+Admin > Reports includes a temporary Send test report button for the selected
+month. It sends to the configured admin address and has a [TEST] subject.
+Test sends have separate identifiers and do not consume the scheduled send.
+Brevo acceptance means the request was accepted, not confirmed inbox delivery.
+Check the admin inbox, Spam folder, and Brevo transactional logs.
+
+Dispatch records prevent duplicate scheduled sends across restarts and workers.
+Explicit provider rejections can retry up to three times during the window.
+Timeouts, uncertain responses, or interrupted sends require checking Brevo
+history before resending. No automatic retry occurs for uncertain outcomes.
+To remove the test button later, remove showEmailTest from AdminReports.

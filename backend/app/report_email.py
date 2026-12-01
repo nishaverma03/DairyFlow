@@ -1,0 +1,203 @@
+import asyncio
+import base64
+import json
+import logging
+import os
+from calendar import monthrange
+from datetime import datetime
+from io import BytesIO
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill
+from pydantic import BaseModel, Field
+from sqlalchemy import Integer, String, update
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from app.api.management import monthly_report, require_manager
+from app.attendance_automation import IST, insert_for
+from app.database import get_engine
+from app.models import Base
+
+log = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/report-email", tags=["Report email"],
+                   dependencies=[Depends(require_manager)])
+
+
+class ReportDispatch(Base):
+    __tablename__ = "dairy_report_dispatches"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20))
+    recipient: Mapped[str] = mapped_column(String(254))
+    attempts: Mapped[int] = mapped_column(Integer, default=1)
+    message_id: Mapped[str | None] = mapped_column(String(254), nullable=True)
+
+
+class TestReportInput(BaseModel):
+    year: int = Field(ge=1, le=9999)
+    month: int = Field(ge=1, le=12)
+    request_id: UUID
+
+
+def mail_settings():
+    names = ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]
+    values = [os.getenv(name, "").strip() for name in names]
+    if not all(values):
+        raise HTTPException(503, "Set BREVO_API_KEY, REPORT_SENDER_EMAIL and REPORT_ADMIN_EMAIL in Railway.")
+    if any("@" not in value for value in values[1:]):
+        raise HTTPException(503, "The report sender or admin email address is invalid.")
+    return values
+
+
+def excel_attachment(report, period):
+    book = Workbook()
+    summary = book.active
+    summary.title = "Monthly purchases"
+    summary.append(["Month", period])
+    summary.append(["Customer", "Delivered litres", "Present days",
+                    "Absent days", "Total purchased (INR)"])
+    for buyer in report["customers"]:
+        summary.append([buyer["name"], buyer["litres"], buyer["present"],
+                        buyer["absent"], buyer["amount"]])
+    summary.append(["Total", report["total_litres"],
+                    sum(b["present"] for b in report["customers"]),
+                    sum(b["absent"] for b in report["customers"]),
+                    report["total_amount"]])
+    detail = book.create_sheet("Deliveries")
+    detail.append(["Date", "Customer", "Attendance", "Actual litres",
+                   "Saved rate (INR/L)", "Amount (INR)"])
+    for row in report["deliveries"]:
+        detail.append([row["day"].isoformat(), row["name"], row["status"],
+                       row["milk"], row["rate"], row["amount"]])
+    for sheet, header in [(summary, 2), (detail, 1)]:
+        sheet.freeze_panes = f"A{header + 1}"
+        for row in sheet:
+            for cell in row:
+                # Buyer names remain plain text, including names starting with "=".
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"
+        for cell in sheet[header]:
+            cell.font = Font(name="Calibri", bold=True, color="FFFFFF")
+            cell.fill = PatternFill("solid", fgColor="166044")
+        for column in sheet.columns:
+            sheet.column_dimensions[column[0].column_letter].width = 24
+    for row in summary.iter_rows(min_row=3, min_col=5, max_col=5):
+        row[0].number_format = "#,##0.00"
+    for row in detail.iter_rows(min_row=2, min_col=5, max_col=6):
+        for cell in row:
+            cell.number_format = "#,##0.00"
+    for cell in summary[summary.max_row]:
+        cell.font = Font(bold=True)
+    output = BytesIO()
+    book.save(output)
+    return output.getvalue()
+
+
+def claim_dispatch(key, recipient):
+    with Session(get_engine()) as db:
+        result = db.execute(insert_for(db, ReportDispatch).values(
+            key=key, recipient=recipient, status="sending", attempts=1,
+        ).on_conflict_do_nothing(index_elements=["key"]))
+        claimed = result.rowcount == 1
+        if not claimed:
+            saved = db.get(ReportDispatch, key)
+            if saved.status == "failed" and saved.attempts < 3:
+                result = db.execute(update(ReportDispatch).where(
+                    ReportDispatch.key == key, ReportDispatch.status == "failed",
+                    ReportDispatch.attempts == saved.attempts,
+                ).values(status="sending", recipient=recipient, attempts=saved.attempts + 1))
+                claimed = result.rowcount == 1
+        db.commit()
+        return claimed
+
+
+def finish_dispatch(key, status, message_id=None):
+    with Session(get_engine()) as db:
+        db.execute(update(ReportDispatch).where(ReportDispatch.key == key).values(
+            status=status, message_id=message_id))
+        db.commit()
+
+
+def send_monthly_report(year, month, key, test=False):
+    api_key, sender, recipient = mail_settings()
+    if not claim_dispatch(key, recipient):
+        with Session(get_engine()) as db:
+            saved = db.get(ReportDispatch, key)
+            if saved.status == "sent":
+                return {"status": "accepted", "recipient": saved.recipient,
+                        "month": f"{year:04d}-{month:02d}"}
+        raise HTTPException(409, "This send is in progress or needs checking in Brevo history before retrying.")
+    period = f"{year:04d}-{month:02d}"
+    try:
+        with Session(get_engine()) as db:
+            report = monthly_report(year, month, db)
+        attachment = excel_attachment(report, period)
+        payload = {
+            "sender": {"name": "DairyFlow", "email": sender},
+            "to": [{"email": recipient}],
+            "subject": f"{'[TEST] ' if test else ''}DairyFlow monthly report - {period}",
+            "textContent": (
+                f"DairyFlow report for {period}\n"
+                f"Total milk delivered: {report['total_litres']} litres\n"
+                f"Total purchase amount: INR {report['total_amount']:.2f}\n\n"
+                "The attached Excel file contains buyer totals and delivery details."
+            ),
+            "attachment": [{"name": f"DairyFlow-{period}.xlsx",
+                            "content": base64.b64encode(attachment).decode("ascii")}],
+        }
+        request = Request("https://api.brevo.com/v3/smtp/email",
+                          data=json.dumps(payload).encode(), method="POST",
+                          headers={"api-key": api_key, "Content-Type": "application/json",
+                                   "Accept": "application/json"})
+    except Exception:
+        finish_dispatch(key, "failed")
+        raise
+
+    try:
+        with urlopen(request, timeout=30) as response:
+            result = json.load(response)
+        message_id = result.get("messageId")
+        if not message_id:
+            raise ValueError("No Brevo message ID")
+    except HTTPError as error:
+        # Explicit 4xx rejection is safe to retry after configuration is corrected.
+        finish_dispatch(key, "failed" if 400 <= error.code < 500 else "unknown")
+        raise HTTPException(502, f"Brevo rejected the email (HTTP {error.code}). Check sender verification, API permissions and account activation.")
+    except (URLError, TimeoutError, OSError, ValueError):
+        finish_dispatch(key, "unknown")
+        raise HTTPException(502, "Delivery status is uncertain. Check Brevo email history before retrying to avoid duplicate emails.")
+    finish_dispatch(key, "sent", str(message_id))
+    return {"status": "accepted", "recipient": recipient, "month": period}
+
+
+@router.post("/test")
+def send_test_report(body: TestReportInput):
+    return send_monthly_report(body.year, body.month,
+                               f"test:{body.request_id}", test=True)
+
+
+def scheduled_report_month(now):
+    local = now.astimezone(IST)
+    if local.day == monthrange(local.year, local.month)[1] and (local.hour, local.minute) >= (23, 55):
+        return local.year, local.month
+    return None
+
+
+async def monthly_email_loop():
+    while True:
+        try:
+            due = scheduled_report_month(datetime.now(IST))
+            if due and all(os.getenv(name, "").strip() for name in
+                           ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]):
+                year, month = due
+                await asyncio.to_thread(send_monthly_report, year, month,
+                                        f"scheduled:{year:04d}-{month:02d}")
+        except HTTPException as error:
+            log.warning("Monthly report email: %s", error.detail)
+        except Exception:
+            log.exception("Monthly report email failed")
+        await asyncio.sleep(30)

@@ -1,9 +1,10 @@
+import TestReportEmail from "./TestReportEmail.jsx";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
 import { localDay } from "../utils/dates.js";
 
-export default function FinancialReport({ customer }) {
+export default function FinancialReport({ customer, showEmailTest = false }) {
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const [savedData, setSavedData] = useState(null);
   const [error, setError] = useState("");
@@ -67,6 +68,7 @@ export default function FinancialReport({ customer }) {
       <input type="month" value={month} onChange={e=>{setError("");setMonth(e.target.value);}}
         className="block my-3 rounded-lg border px-3 py-2 bg-white text-gray-900" />
     </label>
+    {showEmailTest && <TestReportEmail key={month} month={month} />}
     <p className="text-sm mb-4">Charges use the quantity and rate saved for each delivery.</p>
     {error && <p role="alert">{error} <button onClick={()=>{setError("");setRetry(r=>r+1);}} className="underline">Retry</button></p>}
     {!month ? <p>Select a month.</p> : !data && !error ? <p role="status">Loading saved deliveries…</p> : data && <>
