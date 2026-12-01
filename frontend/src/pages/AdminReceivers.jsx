@@ -11,6 +11,7 @@ const AdminReceivers = ({
   setNewCustomerMilk,
   addCustomer,
   removeCustomer,
+  removingCustomer,
   bg,
   card,
   muted,
@@ -138,10 +139,11 @@ const AdminReceivers = ({
                 </td>
                 <td className="p-4">
                   <button
+                    disabled={removingCustomer !== null}
                     onClick={() => removeCustomer(customer.id)}
                     className="px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold"
                   >
-                    − Remove
+                    {removingCustomer === customer.id ? "Removing…" : "− Remove"}
                   </button>
                 </td>
               </tr>

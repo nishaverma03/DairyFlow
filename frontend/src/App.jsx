@@ -242,7 +242,10 @@ export default function App() {
   };
 
   // Remove customer from current frontend list
-  const removeCustomer = (customerId) => {
+  const [removingCustomer, setRemovingCustomer] = useState(null);
+
+  const removeCustomer = async (customerId) => {
+    if (removingCustomer !== null) return;
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -255,6 +258,16 @@ export default function App() {
       )
     ) {
       return;
+    }
+
+    setRemovingCustomer(customerId);
+    try {
+      await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
+    } catch (error) {
+      alert(error.message || "Unable to remove this buyer. Please try again.");
+      return;
+    } finally {
+      setRemovingCustomer(null);
     }
 
     setCustomers((currentCustomers) =>
