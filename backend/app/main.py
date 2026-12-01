@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,6 +8,7 @@ from app.api.management import router as management_router
 from app.api.routes import router
 from app.database import get_engine
 from app.models import Base
+from app.attendance_automation import attendance_loop, mark_missing_absent
 from app.auth import router as session_router
 
 
@@ -14,9 +16,14 @@ from app.auth import router as session_router
 async def lifespan(app):
     engine = get_engine()
     Base.metadata.create_all(engine)
+    await asyncio.to_thread(mark_missing_absent, engine)
+    worker = asyncio.create_task(attendance_loop(engine))
     try:
         yield
     finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
         engine.dispose()
 
 

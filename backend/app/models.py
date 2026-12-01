@@ -35,3 +35,9 @@ class MilkRate(Base):
 
     day: Mapped[date] = mapped_column(Date, primary_key=True)
     rate: Mapped[Decimal] = mapped_column(Numeric(9, 2))
+
+class AutomaticAttendanceCursor(Base):
+    __tablename__ = "dairy_automatic_attendance"
+
+    customer_id: Mapped[int] = mapped_column(ForeignKey(Customer.id), primary_key=True)
+    next_day: Mapped[date] = mapped_column(Date)

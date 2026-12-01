@@ -63,3 +63,16 @@ after login, including across refreshes. Sign out revokes the current session.
 Browser storage contains the session token, so use trusted devices.
 Changing the password hash or JWT secret invalidates previous sessions.
 The former manager-key login and frontend account list have been removed.
+
+## Automatic absence
+
+The running backend checks once per minute in Asia/Kolkata time.
+An unmarked date becomes eligible after the date ends plus 24 hours.
+For example, December 1 becomes eligible at 00:00 IST on December 3.
+Only missing records are inserted. Existing attendance is preserved.
+Admins can correct automatic Absent records to Present with actual litres.
+A cleared eligible record is queued for the next automatic pass.
+Existing buyers begin tracking on first deployment of this feature.
+New buyers begin on the date they are created. Removed buyers are excluded.
+The database remembers progress and catches up after service downtime.
+Keep the Railway backend running for timely marking.

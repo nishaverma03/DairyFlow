@@ -21,7 +21,6 @@ export default function ReceiverCalendar({
 
   const [records, setRecords] = useState({});
   const [loading, setLoading] = useState(true);
-  const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [savingDates, setSavingDates] = useState([]);
   const [editDate, setEditDate] = useState("");
   const [editQuantity, setEditQuantity] = useState("");
@@ -31,7 +30,6 @@ export default function ReceiverCalendar({
 
   const recordsRef = useRef({});
   const savingRef = useRef(new Set());
-  const autoProcessedRef = useRef(new Set());
   const currentScopeRef = useRef(scope);
 
   currentScopeRef.current = scope;
@@ -92,7 +90,6 @@ export default function ReceiverCalendar({
 
     async function loadAttendance() {
       setLoading(true);
-      setAttendanceLoaded(false);
       setError("");
       setSuccess("");
       setRecords({});
@@ -134,7 +131,6 @@ export default function ReceiverCalendar({
         if (!cancelled) {
           recordsRef.current = loadedRecords;
           setRecords(loadedRecords);
-          setAttendanceLoaded(true);
         }
       } catch (err) {
         if (!cancelled) {
@@ -153,107 +149,6 @@ export default function ReceiverCalendar({
       cancelled = true;
     };
   }, [selectedCustomer.id, year, month]);
-
-  // -----------------------------------------
-  // AUTOMATIC ABSENT
-  //
-  // Unmarked date:
-  // Date ends -> 24 hours grace period ->
-  // Automatically saved as Absent.
-  //
-  // Existing Present/Absent records are preserved.
-  // -----------------------------------------
-
-  useEffect(() => {
-    if (!attendanceLoaded || loading) return;
-
-    const scopeAtStart = scope;
-
-    async function processUnmarkedDates() {
-      const now = new Date();
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const date = new Date(year, month, day);
-        const key = dateKey(date);
-        const uniqueKey = `${selectedCustomer.id}-${key}`;
-
-        // Do not mark future dates.
-        if (date > today) continue;
-
-        // Check the latest loaded records.
-        if (recordsRef.current[key]) continue;
-
-        // Date ends at midnight after that date.
-        // Add 24 hours of grace period.
-        const deadline = new Date(year, month, day + 2);
-
-        if (now < deadline) continue;
-
-        // Avoid repeating the same automatic request.
-        if (autoProcessedRef.current.has(uniqueKey)) continue;
-
-        if (!startSaving(key)) continue;
-
-        autoProcessedRef.current.add(uniqueKey);
-
-        try {
-          const result = await apiRequest(
-            `/api/customers/${selectedCustomer.id}/attendance/${key}`,
-            {
-              method: "PUT",
-              body: JSON.stringify({
-                status: "Absent",
-                milk: null,
-              }),
-            }
-          );
-
-          const savedRecord = {
-            status: result?.status || "Absent",
-            milk: 0,
-            rate: result?.rate ?? selectedCustomer.rate,
-          };
-
-          // Only update the displayed calendar if the
-          // customer/month is still the one being viewed.
-          if (currentScopeRef.current === scopeAtStart) {
-            recordsRef.current = {
-              ...recordsRef.current,
-              [key]: savedRecord,
-            };
-
-            setRecords((previous) => ({
-              ...previous,
-              [key]: savedRecord,
-            }));
-          }
-        } catch (err) {
-          autoProcessedRef.current.delete(uniqueKey);
-
-          if (currentScopeRef.current === scopeAtStart) {
-            setError(
-              `Automatic marking failed for ${key}: ${
-                err.message || "Please try again."
-              }`
-            );
-          }
-        } finally {
-          stopSaving(key);
-        }
-      }
-    }
-
-    processUnmarkedDates();
-  }, [
-    attendanceLoaded,
-    loading,
-    selectedCustomer.id,
-    selectedCustomer.rate,
-    year,
-    month,
-    daysInMonth,
-    dateKey,
-  ]);
 
   // -----------------------------------------
   // SUMMARY
