@@ -41,9 +41,8 @@ With DATABASE_URL empty or unset, the backend creates backend/dairyflow.sqlite3.
 For Neon, set DATABASE_URL and restart. Each database has its own data.
 The API creates its tables on startup. Use one application worker for initial setup.
 
-Set DAIRYFLOW_MANAGER_KEY in backend/.env to a strong random key (see .env.example).
-Open http://127.0.0.1:8000/docs, click **Authorize**, and enter the key.
-Keep this key on the manager's machine. The browser demo has its own local data.
+Sign in through the backend /api/session endpoint with the configured admin email and password.
+Use the returned JWT in the API documentation Authorize dialog.
 
 - GET/PUT /api/rates/{day} reads or sets the default INR price per litre, effective from that date. The initial default is 60.
 - POST /api/customers accepts name, a ten-digit phone number, milk in litres, and an optional rate. An omitted rate uses the current default.

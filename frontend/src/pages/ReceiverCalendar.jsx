@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { localDay } from "../utils/dates.js";
+import { useEffect, useState, useRef, useLayoutEffect, useCallback } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
 export default function ReceiverCalendar({
@@ -13,7 +14,7 @@ export default function ReceiverCalendar({
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
 
-  const today = new Date();
+  const today = new Date(localDay() + "T00:00:00");
   today.setHours(0, 0, 0, 0);
 
   const todayKey = dateKey(today);
@@ -32,8 +33,10 @@ export default function ReceiverCalendar({
   const savingRef = useRef(new Set());
   const currentScopeRef = useRef(scope);
 
-  currentScopeRef.current = scope;
-  recordsRef.current = records;
+  useLayoutEffect(() => {
+    currentScopeRef.current = scope;
+    recordsRef.current = records;
+  }, [scope, records]);
 
   // -----------------------------------------
   // HELPERS
@@ -63,7 +66,7 @@ export default function ReceiverCalendar({
   // Backend may return:
   // "2026-12-01", "2026-12-01T00:00:00", or 1.
 
-  const normalizeRecordDate = (value) => {
+  const normalizeRecordDate = useCallback((value) => {
     if (typeof value === "number" || /^\d{1,2}$/.test(String(value))) {
       const dayNumber = Number(value);
 
@@ -79,7 +82,7 @@ export default function ReceiverCalendar({
     }
 
     return "";
-  };
+  }, [daysInMonth, dateKey, year, month]);
 
   // -----------------------------------------
   // LOAD ATTENDANCE
@@ -148,7 +151,7 @@ export default function ReceiverCalendar({
     return () => {
       cancelled = true;
     };
-  }, [selectedCustomer.id, year, month]);
+  }, [selectedCustomer.id, year, month, normalizeRecordDate]);
 
   // -----------------------------------------
   // SUMMARY

@@ -27,7 +27,7 @@ const AdministrationPage = ({
       <div className={`rounded-2xl border shadow-sm p-6 ${card}`}>
         <p className={muted}>Total Milk</p>
         <h2 className="text-3xl font-bold text-green-500 mt-2">
-          {totalMilk.toFixed(1)} L
+          {totalMilk.toFixed(3)} L
         </h2>
       </div>
 

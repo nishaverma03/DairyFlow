@@ -150,10 +150,11 @@ const SettingsPage = ({
       {/* NOTIFICATIONS */}
 
       <section className="mb-8">
-        <h2 className="text-xl font-bold mb-4">🔔 Notifications</h2>
+        <fieldset disabled className="opacity-60">
+        <h2 className="text-xl font-bold mb-4">🔔 Notifications — Coming soon</h2>
 
         <p className={`text-sm mb-5 ${muted}`}>
-          Manage notification preferences.
+          Notification delivery is coming soon.
         </p>
 
         {[
@@ -203,6 +204,7 @@ const SettingsPage = ({
             </button>
           </div>
         ))}
+      </fieldset>
       </section>
 
       <hr className="my-8 border-gray-300 dark:border-gray-700" />
@@ -210,7 +212,8 @@ const SettingsPage = ({
       {/* PREFERENCES */}
 
       <section className="mb-8">
-        <h2 className="text-xl font-bold mb-4">⚙️ Preferences</h2>
+        <fieldset disabled className="opacity-60">
+        <h2 className="text-xl font-bold mb-4">⚙️ Preferences — Coming soon</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
@@ -259,8 +262,9 @@ const SettingsPage = ({
           }}
           className="mt-5 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold"
         >
-          Save Preferences
+          Coming soon
         </button>
+      </fieldset>
       </section>
 
       <hr className="my-8 border-gray-300 dark:border-gray-700" />

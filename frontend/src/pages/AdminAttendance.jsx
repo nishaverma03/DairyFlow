@@ -1,3 +1,4 @@
+import { deliveryAmount, deliveryPaise } from "../utils/money.js";
 
 import { useEffect, useRef, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
@@ -13,7 +14,6 @@ const getToday = () => {
 };
 
 const AdminAttendance = ({
-  dark,
   setPage,
   customers,
   bg,
@@ -50,27 +50,20 @@ const AdminAttendance = ({
       try {
         const [year, month] = selectedDate.split("-");
 
-        const results = await Promise.all(
-          customers.map(async (customer) => {
-            const records = await apiRequest(
-              `/api/customers/${customer.id}/attendance/${year}/${Number(month)}`
-            );
-
-            const record = records.find(
-              (item) => item.day === selectedDate
-            );
-
-            return {
-              customerId: customer.id,
-              status: record?.status || "",
-              milk:
-                record?.status === "Present"
-                  ? String(record.milk)
-                  : String(customer.milk || 1),
-              rate: Number(record?.rate ?? customer.rate ?? 0),
-            };
-          })
+        const report = await apiRequest(`/api/reports/${year}/${Number(month)}`);
+        const byCustomer = new Map(
+          report.deliveries.filter(record => record.day === selectedDate)
+            .map(record => [record.customer_id, record])
         );
+        const results = customers.map(customer => {
+          const record = byCustomer.get(customer.id);
+          return {
+            customerId: customer.id,
+            status: record?.status || "",
+            milk: record?.status === "Present" ? String(record.milk) : String(customer.milk),
+            rate: Number(record?.rate ?? customer.rate),
+          };
+        });
 
         if (cancelled) return;
 
@@ -212,10 +205,10 @@ const AdminAttendance = ({
     (sum, entry) =>
       sum +
       (entry.status === "Present"
-        ? Number(entry.milk || 0) * Number(entry.rate || 0)
+        ? deliveryPaise(entry.milk, entry.rate)
         : 0),
     0
-  );
+  ) / 100;
 
   return (
     <div className={`max-w-7xl mx-auto px-4 py-8 ${bg}`}>
@@ -329,7 +322,7 @@ const AdminAttendance = ({
 
               const amount =
                 entry.status === "Present"
-                  ? quantity * entry.rate
+                  ? deliveryAmount(quantity, entry.rate)
                   : 0;
 
               return (
