@@ -1,4 +1,14 @@
-import { House, LayoutGrid, LogOut, Milk, Phone, Settings } from "lucide-react";
+
+import {
+  House,
+  LayoutGrid,
+  LogOut,
+  Milk,
+  Phone,
+  Settings,
+} from "lucide-react";
+
+import LanguageToggle from "../LanguageToggle.jsx";
 
 const destinations = [
   { page: "Home", label: "Home", Icon: House },
@@ -35,7 +45,6 @@ const brandName = {
   fontSize: 22,
   fontWeight: 700,
   lineHeight: 1.1,
-  textTransform: "none",
 };
 
 const brandBy = {
@@ -44,17 +53,27 @@ const brandBy = {
   fontSize: 11,
   fontWeight: 500,
   lineHeight: 1.1,
-  textTransform: "none",
   opacity: 0.7,
 };
 
-export default function Navbar({ dark, page, setPage, goHome, logout }) {
-  const active = page.startsWith("Admin") ? "Administration"
-    : ["CustomerProfile", "ReceiverCalendar", "Module", "Menu"].includes(page) ? "Home" : page;
+export default function Navbar({
+  dark,
+  page,
+  setPage,
+  goHome,
+  logout,
+}) {
+  const active = page.startsWith("Admin")
+    ? "Administration"
+    : ["CustomerProfile", "ReceiverCalendar", "Module", "Menu"].includes(page)
+      ? "Home"
+      : page;
 
   return (
     <header className="df-header" data-dark={dark}>
       <div className="df-header-inner">
+
+        {/* Brand */}
         <button
           type="button"
           className="df-brand-new"
@@ -66,21 +85,52 @@ export default function Navbar({ dark, page, setPage, goHome, logout }) {
             <Milk size={23} aria-hidden="true" />
           </span>
 
-          <span style={{ display: "block" }}>
+          <span>
             <span style={brandName}>DairyFlow</span>
             <span style={brandBy}>by Raj Enterprise</span>
           </span>
         </button>
 
+        {/* Navigation */}
         <nav className="df-nav" aria-label="Main navigation">
           {destinations.map(({ page: target, label, Icon }) => (
-            <button key={target} aria-current={active === target ? "location" : undefined}
-              onClick={target === "Home" ? goHome : () => setPage(target)}>
-              <Icon size={20} aria-hidden="true" />{label}
+            <button
+              key={target}
+              aria-current={
+                active === target ? "location" : undefined
+              }
+              onClick={
+                target === "Home"
+                  ? goHome
+                  : () => setPage(target)
+              }
+            >
+              <Icon size={20} aria-hidden="true" />
+              {label}
             </button>
           ))}
         </nav>
-        <button className="df-signout" onClick={logout}><LogOut size={18} aria-hidden="true" />Sign out</button>
+
+        {/* Language + Logout */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            flexShrink: 0,
+          }}
+        >
+          <LanguageToggle variant="nav" />
+
+          <button
+            className="df-signout"
+            onClick={logout}
+          >
+            <LogOut size={18} aria-hidden="true" />
+            Sign out
+          </button>
+        </div>
+
       </div>
     </header>
   );
