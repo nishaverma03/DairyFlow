@@ -4,6 +4,7 @@ import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
 
+import LandingPage from "./pages/LandingPage.jsx";
 
 import Navbar from "./components/layout/Navbar.jsx";
 import Footer from "./components/layout/Footer.jsx";
@@ -24,6 +25,11 @@ import ContactPage from "./pages/ContactPage.jsx";
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(
     !!savedSession()
+  );
+
+  // Landing page is shown when there is no active session.
+  const [showLanding, setShowLanding] = useState(
+    !savedSession()
   );
 
   const [dark, setDark] = useState(
@@ -99,29 +105,59 @@ export default function App() {
 
   const [dailySummary, setDailySummary] = useState(null);
   const [dailyError, setDailyError] = useState("");
+
   useEffect(() => {
     if (!loggedIn) return;
+
     let active = true;
+
     setDailySummary(null);
     setDailyError("");
+
     const day = localDay();
     const [year, month] = day.split("-");
+
     Promise.all([
       apiRequest(`/api/reports/${year}/${Number(month)}`),
       apiRequest(`/api/rates/${day}`),
-    ]).then(([report, rate]) => {
-      if (!active) return;
-      const entries = report.deliveries.filter(row => row.day === day);
-      setDailySummary({
-        milk: entries.filter(r=>r.status==="Present").reduce((sum,r)=>sum+Number(r.milk),0),
-        amount: entries.reduce((sum,r)=>sum+Math.round(Number(r.amount)*100),0)/100,
-        present:entries.filter(r=>r.status==="Present").length,
-        absent:entries.filter(r=>r.status==="Absent").length,
+    ])
+      .then(([report, rate]) => {
+        if (!active) return;
+
+        const entries = report.deliveries.filter(
+          (row) => row.day === day
+        );
+
+        setDailySummary({
+          milk: entries
+            .filter((r) => r.status === "Present")
+            .reduce((sum, r) => sum + Number(r.milk), 0),
+
+          amount:
+            entries.reduce(
+              (sum, r) => sum + Math.round(Number(r.amount) * 100),
+              0
+            ) / 100,
+
+          present: entries.filter(
+            (r) => r.status === "Present"
+          ).length,
+
+          absent: entries.filter(
+            (r) => r.status === "Absent"
+          ).length,
+        });
+
+        setTodayMilkRate(Number(rate.rate));
+        setMilkRateInput(String(rate.rate));
+      })
+      .catch((e) => {
+        if (active) setDailyError(e.message);
       });
-      setTodayMilkRate(Number(rate.rate));
-      setMilkRateInput(String(rate.rate));
-    }).catch(e=>{if(active) setDailyError(e.message);});
-    return ()=>{active=false;};
+
+    return () => {
+      active = false;
+    };
   }, [page, loggedIn, customers]);
 
   // Calendar
@@ -162,11 +198,15 @@ export default function App() {
     }
 
     try {
-      await apiRequest(`/api/rates/${localDay()}`, {method:"PUT", body:JSON.stringify({rate:nextRate})});
+      await apiRequest(`/api/rates/${localDay()}`, {
+        method: "PUT",
+        body: JSON.stringify({ rate: nextRate }),
+      });
     } catch (error) {
       alert(error.message);
       return;
     }
+
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
@@ -241,11 +281,12 @@ export default function App() {
     }
   };
 
-  // Remove customer from current frontend list
+  // Remove customer
   const [removingCustomer, setRemovingCustomer] = useState(null);
 
   const removeCustomer = async (customerId) => {
     if (removingCustomer !== null) return;
+
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -261,8 +302,11 @@ export default function App() {
     }
 
     setRemovingCustomer(customerId);
+
     try {
-      await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
+      await apiRequest(`/api/customers/${customerId}`, {
+        method: "DELETE",
+      });
     } catch (error) {
       alert(error.message || "Unable to remove this buyer. Please try again.");
       return;
@@ -289,7 +333,7 @@ export default function App() {
     }
   };
 
-  // Attendance records for a customer (local calendar)
+  // Attendance records for a customer
   const getAttendanceRecords = (customerId) => {
     const customerAttendance =
       calendarAttendance[customerId] || {};
@@ -389,19 +433,33 @@ export default function App() {
     );
   }, [dark]);
 
-  // Keep the fixed session expiry across refreshes and tabs.
+  // Keep session expiry across refreshes and tabs
   useEffect(() => {
     let timer;
+
     function syncSession() {
       clearTimeout(timer);
+
       const session = savedSession();
       setLoggedIn(!!session);
-      if (session) timer = setTimeout(syncSession, Math.max(0, session.expires_at - Date.now()));
+
+      if (session) {
+        setShowLanding(false);
+        timer = setTimeout(
+          syncSession,
+          Math.max(0, session.expires_at - Date.now())
+        );
+      } else {
+        setShowLanding(true);
+      }
     }
+
     syncSession();
+
     window.addEventListener("dairyflow-session", syncSession);
     window.addEventListener("storage", syncSession);
     window.addEventListener("focus", syncSession);
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("dairyflow-session", syncSession);
@@ -442,9 +500,14 @@ export default function App() {
     }
   };
 
+  // Logout
   const logout = () => {
-    signOut().catch(error => alert(error.message || "Signed out locally. Server session revocation failed."));
+    signOut().catch((error) =>
+      alert(error.message || "Signed out locally. Server session revocation failed.")
+    );
+
     setLoggedIn(false);
+    setShowLanding(true);
     setPage("Home");
     setSelectedCustomer(null);
     setModule("");
@@ -480,7 +543,19 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, loggedIn]);
+  }, [page, loggedIn, showLanding]);
+
+  // Show Landing Page before Login
+  if (!loggedIn && showLanding) {
+    return (
+      <LandingPage
+        onSignIn={() => {
+          setShowLanding(false);
+          setLoginError("");
+        }}
+      />
+    );
+  }
 
   // Login screen
   if (!loggedIn) {
@@ -504,13 +579,18 @@ export default function App() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+
               if (signingIn) return;
+
               setSigningIn(true);
               setLoginError("");
+
               try {
                 await signIn(email.trim(), password);
+
                 setPassword("");
                 setLoggedIn(true);
+                setShowLanding(false);
                 setPage("Home");
               } catch (error) {
                 setLoginError(error.message);
@@ -557,8 +637,16 @@ export default function App() {
               </button>
             </div>
 
-            {loginError && <p role="alert" className="mt-4 text-red-700">{loginError}</p>}
-            <p className="mt-4 text-sm text-gray-500">Your session lasts 60 minutes.</p>
+            {loginError && (
+              <p role="alert" className="mt-4 text-red-700">
+                {loginError}
+              </p>
+            )}
+
+            <p className="mt-4 text-sm text-gray-500">
+              Your session lasts 60 minutes.
+            </p>
+
             <button
               disabled={signingIn}
               type="submit"
@@ -591,8 +679,18 @@ export default function App() {
       />
 
       <main key={page} className="df-screen w-full min-w-0 flex-1">
-        {dailyError && <p role="alert" className="px-4 py-3">Unable to load saved daily totals: {dailyError}</p>}
-        {!dailySummary && !dailyError && <p role="status" className="px-4 py-3">Loading saved daily totals…</p>}
+        {dailyError && (
+          <p role="alert" className="px-4 py-3">
+            Unable to load saved daily totals: {dailyError}
+          </p>
+        )}
+
+        {!dailySummary && !dailyError && (
+          <p role="status" className="px-4 py-3">
+            Loading saved daily totals…
+          </p>
+        )}
+
         {page === "Home" && (
           <Home
             dark={dark}
@@ -653,7 +751,6 @@ export default function App() {
           />
         )}
 
-        {/* Updated: AdminAttendance now fetches and saves its own backend records */}
         {page === "AdminAttendance" && (
           <AdminAttendance
             dark={dark}
