@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
@@ -540,6 +540,82 @@ export default function App() {
   const button = dark
     ? "bg-gray-800 hover:bg-gray-700 text-white"
     : "bg-green-100 hover:bg-green-200 text-green-800";
+
+  // Browser back-button support
+  const navStarted = useRef(false);
+
+  useEffect(() => {
+    const snapshot = {
+      dfNav: true,
+      screen: !loggedIn ? (showLanding ? "landing" : "login") : "app",
+      page: loggedIn ? page : "Home",
+      customerId: loggedIn ? selectedCustomer?.id ?? null : null,
+      module: loggedIn ? module : "",
+    };
+
+    if (!navStarted.current) {
+      navStarted.current = true;
+      window.history.replaceState(snapshot, "");
+      return;
+    }
+
+    const current = window.history.state;
+    const same =
+      current &&
+      current.screen === snapshot.screen &&
+      current.page === snapshot.page &&
+      current.customerId === snapshot.customerId &&
+      current.module === snapshot.module;
+
+    if (!same) window.history.pushState(snapshot, "");
+  }, [loggedIn, showLanding, page, selectedCustomer, module]);
+
+  useEffect(() => {
+    const onPopState = (event) => {
+      const s = event.state;
+      if (!s || !s.dfNav) return;
+
+      // Logged out: back goes Login -> Landing
+      if (!loggedIn) {
+        setShowLanding(s.screen !== "login");
+        return;
+      }
+
+      // Logged in: never go back to landing/login screens
+      if (s.screen !== "app") {
+        window.history.pushState(
+          {
+            dfNav: true,
+            screen: "app",
+            page,
+            customerId: selectedCustomer?.id ?? null,
+            module,
+          },
+          ""
+        );
+        return;
+      }
+
+      const customer =
+        s.customerId == null
+          ? null
+          : customers.find((c) => c.id === s.customerId) || null;
+
+      if (s.customerId != null && !customer) {
+        setPage("Home");
+        setSelectedCustomer(null);
+        setModule("");
+        return;
+      }
+
+      setSelectedCustomer(customer);
+      setPage(s.page);
+      setModule(s.module);
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [loggedIn, page, selectedCustomer, module, customers]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
