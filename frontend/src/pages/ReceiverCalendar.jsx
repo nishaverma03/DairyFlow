@@ -1,5 +1,87 @@
 import { useEffect, useState, useRef } from "react";
 import { apiRequest } from "../api/dairyApi.js";
+import { useLanguage } from "../context/LanguageContext.jsx";
+
+// Hindi text for this page (works even if the global dictionary lacks it).
+const calendarHi = {
+  "← Back to Milk Receivers": "← दूध प्राप्तकर्ताओं पर वापस जाएं",
+  "Attendance Calendar": "उपस्थिति कैलेंडर",
+  "Regular milk quantity": "सामान्य दूध की मात्रा",
+  "L": "लीटर",
+  "← Previous": "← पिछला",
+  "Next →": "अगला →",
+  "Present": "उपस्थित",
+  "Absent": "अनुपस्थित",
+  "Unmarked": "चिह्नित नहीं",
+  "Not marked / Future": "चिह्नित नहीं / आगामी",
+  "Loading attendance...": "उपस्थिति लोड हो रही है...",
+  "Saving...": "सहेजा जा रहा है...",
+  "Future date": "आगामी तारीख",
+  "Click to mark Absent": "अनुपस्थित चिह्नित करने के लिए क्लिक करें",
+  "Click to clear attendance": "उपस्थिति हटाने के लिए क्लिक करें",
+  "Click to mark Present": "उपस्थित चिह्नित करने के लिए क्लिक करें",
+  "Edit Milk Quantity": "दूध की मात्रा बदलें",
+  "Manually change the milk quantity for any date. Changes will affect only the selected date.":
+    "किसी भी तारीख की दूध की मात्रा हाथ से बदलें। बदलाव केवल चुनी गई तारीख पर लागू होंगे।",
+  "Select Date": "तारीख चुनें",
+  "Selected Customer": "चुना गया ग्राहक",
+  "Selected Date": "चुनी गई तारीख",
+  "Current attendance": "वर्तमान उपस्थिति",
+  "Milk Quantity (Litres)": "दूध की मात्रा (लीटर)",
+  "Enter milk quantity": "दूध की मात्रा दर्ज करें",
+  "Changing this quantity will not change the customer's regular milk quantity.":
+    "इस मात्रा को बदलने से ग्राहक की सामान्य दूध की मात्रा नहीं बदलेगी।",
+  "Save Milk Quantity": "दूध की मात्रा सहेजें",
+  "Updating...": "अपडेट हो रहा है...",
+  "No date selected": "कोई तारीख नहीं चुनी गई",
+  "Select a date above to manually edit its milk quantity.":
+    "दूध की मात्रा बदलने के लिए ऊपर से तारीख चुनें।",
+  "White dates are unmarked. Click a date to mark Present (green), then Absent (red), then clear it (white). Unmarked dates automatically become Absent after the 24-hour grace period following the end of the date.":
+    "सफेद तारीखें चिह्नित नहीं हैं। किसी तारीख पर क्लिक करके उपस्थित (हरा), फिर अनुपस्थित (लाल) चिह्नित करें, और फिर हटाने के लिए दोबारा क्लिक करें (सफेद)। चिह्नित न की गई तारीखें, तारीख खत्म होने के 24 घंटे की छूट अवधि के बाद अपने आप अनुपस्थित हो जाती हैं।",
+
+  // Messages
+  "Please select a date.": "कृपया तारीख चुनें।",
+  "Please enter a valid quantity greater than zero.":
+    "कृपया शून्य से अधिक मान्य मात्रा दर्ज करें।",
+  "Future dates cannot be edited.": "आगामी तारीखों में बदलाव नहीं किया जा सकता।",
+  "Unable to load attendance.": "उपस्थिति लोड नहीं हो सकी।",
+  "Unable to update attendance.": "उपस्थिति अपडेट नहीं हो सकी।",
+  "Unable to update milk quantity.": "दूध की मात्रा अपडेट नहीं हो सकी।",
+  "Automatic marking failed for": "स्वचालित चिह्नांकन विफल रहा:",
+  "Please try again.": "कृपया दोबारा प्रयास करें।",
+  "Milk quantity updated to": "दूध की मात्रा अपडेट हुई:",
+
+  // Weekdays
+  "Sun": "रवि",
+  "Mon": "सोम",
+  "Tue": "मंगल",
+  "Wed": "बुध",
+  "Thu": "गुरु",
+  "Fri": "शुक्र",
+  "Sat": "शनि",
+
+  // Months
+  "January": "जनवरी",
+  "February": "फ़रवरी",
+  "March": "मार्च",
+  "April": "अप्रैल",
+  "May": "मई",
+  "June": "जून",
+  "July": "जुलाई",
+  "August": "अगस्त",
+  "September": "सितंबर",
+  "October": "अक्टूबर",
+  "November": "नवंबर",
+  "December": "दिसंबर",
+};
+
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function ReceiverCalendar({
   setPage,
@@ -8,6 +90,35 @@ export default function ReceiverCalendar({
   setCalendarMonth,
   dateKey,
 }) {
+  const ctx = useLanguage();
+
+  // Detect Hindi: use the context's language value if it has one,
+  // otherwise check whether the global dictionary translates a known word.
+  const langCode = String(ctx.language ?? ctx.lang ?? ctx.locale ?? "").toLowerCase();
+  const isHindi =
+    langCode.startsWith("hi") ||
+    langCode.includes("हिन्दी") ||
+    ctx.t("Present") !== "Present";
+
+  const t = (text) =>
+    isHindi && calendarHi[text] ? calendarHi[text] : ctx.t(text);
+
+  // Always-current translator for async code (effects, API callbacks).
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const statusLabel = (status) =>
+    status === "Present"
+      ? t("Present")
+      : status === "Absent"
+      ? t("Absent")
+      : t("Unmarked");
+
+  const formatLongDate = (isoDate) => {
+    const d = new Date(`${isoDate}T00:00:00`);
+    return `${d.getDate()} ${t(MONTHS[d.getMonth()])} ${d.getFullYear()}`;
+  };
+
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -138,7 +249,7 @@ export default function ReceiverCalendar({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err.message || "Unable to load attendance.");
+          setError(err.message || tRef.current("Unable to load attendance."));
         }
       } finally {
         if (!cancelled) {
@@ -232,8 +343,8 @@ export default function ReceiverCalendar({
 
           if (currentScopeRef.current === scopeAtStart) {
             setError(
-              `Automatic marking failed for ${key}: ${
-                err.message || "Please try again."
+              `${tRef.current("Automatic marking failed for")} ${key}: ${
+                err.message || tRef.current("Please try again.")
               }`
             );
           }
@@ -405,9 +516,7 @@ export default function ReceiverCalendar({
       recordsRef.current = restoredRecords;
       setRecords(restoredRecords);
 
-      setError(
-        err.message || "Unable to update attendance."
-      );
+      setError(err.message || t("Unable to update attendance."));
     } finally {
       stopSaving(key);
     }
@@ -440,7 +549,7 @@ export default function ReceiverCalendar({
 
   async function saveManualEdit() {
     if (!editDate) {
-      setError("Please select a date.");
+      setError(t("Please select a date."));
       return;
     }
 
@@ -451,14 +560,14 @@ export default function ReceiverCalendar({
       !Number.isFinite(quantity) ||
       quantity <= 0
     ) {
-      setError("Please enter a valid quantity greater than zero.");
+      setError(t("Please enter a valid quantity greater than zero."));
       return;
     }
 
     const selectedDate = new Date(`${editDate}T00:00:00`);
 
     if (selectedDate > today) {
-      setError("Future dates cannot be edited.");
+      setError(t("Future dates cannot be edited."));
       return;
     }
 
@@ -497,9 +606,11 @@ export default function ReceiverCalendar({
       }));
 
       setEditQuantity(String(savedRecord.milk));
-      setSuccess(`Milk quantity updated to ${savedRecord.milk} L.`);
+      setSuccess(
+        `${t("Milk quantity updated to")} ${savedRecord.milk} ${t("L")}.`
+      );
     } catch (err) {
-      setError(err.message || "Unable to update milk quantity.");
+      setError(err.message || t("Unable to update milk quantity."));
     } finally {
       stopSaving(editDate);
       setEditing(false);
@@ -516,7 +627,7 @@ export default function ReceiverCalendar({
         onClick={() => setPage("Home")}
         className="text-green-600 font-semibold mb-6 hover:text-green-700"
       >
-        ← Back to Milk Receivers
+        {t("← Back to Milk Receivers")}
       </button>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 md:p-8 shadow-sm">
@@ -528,12 +639,10 @@ export default function ReceiverCalendar({
               {selectedCustomer.name}
             </h1>
 
-            <p className="text-gray-500">
-              Attendance Calendar
-            </p>
+            <p className="text-gray-500">{t("Attendance Calendar")}</p>
 
             <p className="text-sm mt-1 text-gray-500">
-              Regular milk quantity: {selectedCustomer.milk} L
+              {t("Regular milk quantity")}: {selectedCustomer.milk} {t("L")}
             </p>
           </div>
 
@@ -546,7 +655,7 @@ export default function ReceiverCalendar({
               }
               className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
-              ← Previous
+              {t("← Previous")}
             </button>
 
             <select
@@ -558,11 +667,9 @@ export default function ReceiverCalendar({
               }
               className="px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-900 text-sm"
             >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i} value={i}>
-                  {new Date(2000, i, 1).toLocaleString("en-IN", {
-                    month: "long",
-                  })}
+              {MONTHS.map((name, i) => (
+                <option key={name} value={i}>
+                  {t(name)}
                 </option>
               ))}
             </select>
@@ -591,7 +698,7 @@ export default function ReceiverCalendar({
               }
               className="px-3 py-2 rounded-lg text-sm border border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
             >
-              Next →
+              {t("Next →")}
             </button>
           </div>
         </div>
@@ -600,21 +707,21 @@ export default function ReceiverCalendar({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-6">
           <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-gray-600">Present</p>
+            <p className="text-gray-600">{t("Present")}</p>
             <h3 className="text-2xl font-bold text-green-600">
               {presentCount}
             </h3>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-gray-600">Absent</p>
+            <p className="text-gray-600">{t("Absent")}</p>
             <h3 className="text-2xl font-bold text-red-600">
               {absentCount}
             </h3>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <p className="text-gray-600">Not marked / Future</p>
+            <p className="text-gray-600">{t("Not marked / Future")}</p>
             <h3 className="text-2xl font-bold text-gray-700">
               {unmarkedCount}
             </h3>
@@ -625,7 +732,7 @@ export default function ReceiverCalendar({
 
         {loading && (
           <p className="text-center text-gray-500 my-4">
-            Loading attendance...
+            {t("Loading attendance...")}
           </p>
         )}
 
@@ -645,16 +752,14 @@ export default function ReceiverCalendar({
 
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-2 sm:p-4 shadow-sm">
           <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
-              (day) => (
-                <div
-                  key={day}
-                  className="py-2 text-center text-[10px] sm:text-xs font-bold uppercase text-gray-500"
-                >
-                  {day}
-                </div>
-              )
-            )}
+            {WEEKDAYS.map((day) => (
+              <div
+                key={day}
+                className="py-2 text-center text-[10px] sm:text-xs font-bold uppercase text-gray-500"
+              >
+                {t(day)}
+              </div>
+            ))}
           </div>
 
           <div className="grid grid-cols-7 gap-1 sm:gap-2">
@@ -686,12 +791,12 @@ export default function ReceiverCalendar({
                   onClick={() => toggleAttendance(date)}
                   title={
                     isFuture
-                      ? "Future date"
+                      ? t("Future date")
                       : isPresent
-                      ? "Click to mark Absent"
+                      ? t("Click to mark Absent")
                       : isAbsent
-                      ? "Click to clear attendance"
-                      : "Click to mark Present"
+                      ? t("Click to clear attendance")
+                      : t("Click to mark Present")
                   }
                   className={`min-w-0 min-h-[65px] sm:min-h-[95px] rounded-lg sm:rounded-xl border p-1.5 sm:p-2 flex flex-col items-center justify-center gap-1 text-gray-900 transition-all ${
                     isPresent
@@ -715,7 +820,7 @@ export default function ReceiverCalendar({
 
                   {isSaving ? (
                     <span className="text-[10px] text-gray-600">
-                      Saving...
+                      {t("Saving...")}
                     </span>
                   ) : isPresent ? (
                     <>
@@ -724,7 +829,7 @@ export default function ReceiverCalendar({
                       </span>
 
                       <span className="text-[10px] font-semibold text-green-800">
-                        {record.milk} L
+                        {record.milk} {t("L")}
                       </span>
                     </>
                   ) : isAbsent ? (
@@ -745,19 +850,20 @@ export default function ReceiverCalendar({
         <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm">
           <div className="mb-5">
             <h2 className="text-xl font-bold text-gray-900">
-              Edit Milk Quantity
+              {t("Edit Milk Quantity")}
             </h2>
 
             <p className="text-sm text-gray-500 mt-1">
-              Manually change the milk quantity for any date.
-              Changes will affect only the selected date.
+              {t(
+                "Manually change the milk quantity for any date. Changes will affect only the selected date."
+              )}
             </p>
           </div>
 
           <div className="space-y-5">
             <div>
               <label className="block text-sm font-semibold mb-2 text-gray-800">
-                Select Date
+                {t("Select Date")}
               </label>
 
               <input
@@ -773,7 +879,7 @@ export default function ReceiverCalendar({
               <>
                 <div className="rounded-xl bg-green-50 border border-green-100 p-4">
                   <p className="text-xs font-medium text-gray-500 uppercase">
-                    Selected Customer
+                    {t("Selected Customer")}
                   </p>
 
                   <p className="font-bold text-gray-900 mt-1">
@@ -781,29 +887,22 @@ export default function ReceiverCalendar({
                   </p>
 
                   <p className="text-xs font-medium text-gray-500 uppercase mt-3">
-                    Selected Date
+                    {t("Selected Date")}
                   </p>
 
                   <p className="font-bold text-green-700 mt-1">
-                    {new Date(`${editDate}T00:00:00`).toLocaleDateString(
-                      "en-IN",
-                      {
-                        day: "numeric",
-                        month: "long",
-                        year: "numeric",
-                      }
-                    )}
+                    {formatLongDate(editDate)}
                   </p>
 
                   <p className="text-xs text-gray-500 mt-2">
-                    Current attendance:{" "}
-                    {records[editDate]?.status || "Unmarked"}
+                    {t("Current attendance")}:{" "}
+                    {statusLabel(records[editDate]?.status)}
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-sm font-semibold mb-2 text-gray-800">
-                    Milk Quantity (Litres)
+                    {t("Milk Quantity (Litres)")}
                   </label>
 
                   <input
@@ -817,14 +916,16 @@ export default function ReceiverCalendar({
                       setSuccess("");
                     }}
                     disabled={editing}
-                    placeholder="Enter milk quantity"
+                    placeholder={t("Enter milk quantity")}
                     className="w-full px-4 py-3 rounded-xl border border-gray-300 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-500"
                   />
 
                   <p className="text-xs text-gray-500 mt-2">
-                    Regular quantity: {selectedCustomer.milk} L.
-                    Changing this quantity will not change the
-                    customer's regular milk quantity.
+                    {t("Regular milk quantity")}: {selectedCustomer.milk}{" "}
+                    {t("L")}.{" "}
+                    {t(
+                      "Changing this quantity will not change the customer's regular milk quantity."
+                    )}
                   </p>
                 </div>
 
@@ -838,7 +939,7 @@ export default function ReceiverCalendar({
                   }
                   className="w-full py-3 rounded-xl bg-green-600 text-white font-bold hover:bg-green-700 disabled:opacity-50 transition"
                 >
-                  {editing ? "Updating..." : "Save Milk Quantity"}
+                  {editing ? t("Updating...") : t("Save Milk Quantity")}
                 </button>
               </>
             )}
@@ -848,11 +949,11 @@ export default function ReceiverCalendar({
                 <div className="text-3xl mb-3">🥛</div>
 
                 <p className="text-gray-700 font-semibold">
-                  No date selected
+                  {t("No date selected")}
                 </p>
 
                 <p className="text-sm text-gray-500 mt-1">
-                  Select a date above to manually edit its milk quantity.
+                  {t("Select a date above to manually edit its milk quantity.")}
                 </p>
               </div>
             )}
@@ -864,25 +965,24 @@ export default function ReceiverCalendar({
         <div className="flex flex-wrap gap-4 mt-6 text-sm text-gray-600">
           <span className="flex items-center gap-2">
             <span className="w-4 h-4 rounded bg-green-100 border border-green-400 inline-block" />
-            Present
+            {t("Present")}
           </span>
 
           <span className="flex items-center gap-2">
             <span className="w-4 h-4 rounded bg-red-100 border border-red-400 inline-block" />
-            Absent
+            {t("Absent")}
           </span>
 
           <span className="flex items-center gap-2">
             <span className="w-4 h-4 rounded border border-gray-200 bg-white inline-block" />
-            Unmarked
+            {t("Unmarked")}
           </span>
         </div>
 
         <p className="mt-4 text-sm text-gray-500">
-          White dates are unmarked. Click a date to mark Present
-          (green), then Absent (red), then clear it (white).
-          Unmarked dates automatically become Absent after the
-          24-hour grace period following the end of the date.
+          {t(
+            "White dates are unmarked. Click a date to mark Present (green), then Absent (red), then clear it (white). Unmarked dates automatically become Absent after the 24-hour grace period following the end of the date."
+          )}
         </p>
       </div>
     </div>

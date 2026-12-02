@@ -5,6 +5,8 @@ import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
 
 import LandingPage from "./pages/LandingPage.jsx";
+import { useLanguage } from "./context/LanguageContext.jsx";
+import LanguageToggle from "./components/LanguageToggle.jsx";
 
 import Navbar from "./components/layout/Navbar.jsx";
 import Footer from "./components/layout/Footer.jsx";
@@ -23,6 +25,8 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
 export default function App() {
+  const { t } = useLanguage();
+
   const [loggedIn, setLoggedIn] = useState(
     !!savedSession()
   );
@@ -193,7 +197,7 @@ export default function App() {
       nextRate < 0 ||
       milkRateInput.trim() === ""
     ) {
-      alert("Please enter a valid non-negative milk price.");
+      alert(t("Please enter a valid non-negative milk price."));
       return;
     }
 
@@ -222,12 +226,12 @@ export default function App() {
     const rate = todayMilkRate;
 
     if (!name || !phone) {
-      alert("Please enter the customer name and phone number.");
+      alert(t("Please enter the customer name and phone number."));
       return;
     }
 
     if (!/^\d{10}$/.test(phone)) {
-      alert("Please enter a valid 10-digit phone number.");
+      alert(t("Please enter a valid 10-digit phone number."));
       return;
     }
 
@@ -236,12 +240,12 @@ export default function App() {
         (customer) => String(customer.phone) === phone
       )
     ) {
-      alert("A customer with this phone number already exists.");
+      alert(t("A customer with this phone number already exists."));
       return;
     }
 
     if (!Number.isFinite(milk) || milk <= 0) {
-      alert("Please enter a valid milk quantity greater than 0.");
+      alert(t("Please enter a valid milk quantity greater than 0."));
       return;
     }
 
@@ -274,10 +278,10 @@ export default function App() {
       setNewCustomerPhone("");
       setNewCustomerMilk("1");
 
-      alert("Customer added successfully!");
+      alert(t("Customer added successfully!"));
     } catch (error) {
       console.error("Failed to add customer:", error);
-      alert(error.message || "Failed to add customer. Please try again.");
+      alert(error.message || t("Failed to add customer. Please try again."));
     }
   };
 
@@ -295,7 +299,10 @@ export default function App() {
 
     if (
       !window.confirm(
-        `Remove ${customer.name} from Milk Receivers?`
+        t("Remove {name} from Milk Receivers?").replace(
+          "{name}",
+          customer.name
+        )
       )
     ) {
       return;
@@ -308,7 +315,7 @@ export default function App() {
         method: "DELETE",
       });
     } catch (error) {
-      alert(error.message || "Unable to remove this buyer. Please try again.");
+      alert(error.message || t("Unable to remove this buyer. Please try again."));
       return;
     } finally {
       setRemovingCustomer(null);
@@ -503,7 +510,7 @@ export default function App() {
   // Logout
   const logout = () => {
     signOut().catch((error) =>
-      alert(error.message || "Signed out locally. Server session revocation failed.")
+      alert(error.message || t("Signed out locally. Server session revocation failed."))
     );
 
     setLoggedIn(false);
@@ -637,7 +644,9 @@ export default function App() {
   if (!loggedIn) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-100 via-white to-emerald-200 px-4 py-10">
-        <div className="df-login w-full max-w-md bg-white rounded-3xl shadow-xl p-8 border border-green-100">
+        <div className="df-login relative w-full max-w-md bg-white rounded-3xl shadow-xl p-8 border border-green-100">
+          <LanguageToggle className="absolute top-4 right-4" />
+
           <div className="text-center mb-8">
             <div className="w-16 h-16 mx-auto bg-green-600 text-white rounded-2xl flex items-center justify-center text-3xl mb-4">
               🥛
@@ -647,8 +656,12 @@ export default function App() {
               DairyFlow
             </h1>
 
+            <p className="text-sm text-gray-400 mt-1">
+              by Raj Enterprise
+            </p>
+
             <p className="text-gray-500 mt-2">
-              Smart dairy management made simple.
+              {t("Smart dairy management made simple.")}
             </p>
           </div>
 
@@ -676,7 +689,7 @@ export default function App() {
             }}
           >
             <label className="block font-semibold text-gray-700 mb-2">
-              Email
+              {t("Email")}
             </label>
 
             <input
@@ -685,12 +698,12 @@ export default function App() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder={t("Enter your email")}
               className="w-full border border-gray-300 rounded-xl px-4 py-3 mb-5 outline-none focus:ring-2 focus:ring-green-400 text-gray-800"
             />
 
             <label className="block font-semibold text-gray-700 mb-2">
-              Password
+              {t("Password")}
             </label>
 
             <div className="relative">
@@ -700,7 +713,7 @@ export default function App() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
+                placeholder={t("Enter your password")}
                 className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-14 outline-none focus:ring-2 focus:ring-green-400 text-gray-800"
               />
 
@@ -720,7 +733,7 @@ export default function App() {
             )}
 
             <p className="mt-4 text-sm text-gray-500">
-              Your session lasts 60 minutes.
+              {t("Your session lasts 60 minutes.")}
             </p>
 
             <button
@@ -728,12 +741,13 @@ export default function App() {
               type="submit"
               className="w-full mt-7 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold transition"
             >
-              {signingIn ? "Signing in…" : "Sign In"}
+              {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
 
           <p className="text-center text-sm text-gray-400 mt-6">
-            © 2026 DairyFlow
+            © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
+            {t("All rights reserved.")}
           </p>
         </div>
       </div>
@@ -757,13 +771,13 @@ export default function App() {
       <main key={page} className="df-screen w-full min-w-0 flex-1">
         {dailyError && (
           <p role="alert" className="px-4 py-3">
-            Unable to load saved daily totals: {dailyError}
+            {t("Unable to load saved daily totals:")} {dailyError}
           </p>
         )}
 
         {!dailySummary && !dailyError && (
           <p role="status" className="px-4 py-3">
-            Loading saved daily totals…
+            {t("Loading saved daily totals…")}
           </p>
         )}
 

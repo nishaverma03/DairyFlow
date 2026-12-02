@@ -1,6 +1,8 @@
-
 import "./LandingPage.css";
+import { useLanguage } from "../context/LanguageContext.jsx";
+import LanguageToggle from "../components/LanguageToggle.jsx";
 
+// Keep the English text here. It is translated with t() when rendered.
 const features = [
   {
     icon: "📅",
@@ -47,6 +49,8 @@ const features = [
 ];
 
 export default function LandingPage({ onSignIn }) {
+  const { t } = useLanguage();
+
   return (
     <div className="landing-page">
       {/* NAVBAR */}
@@ -60,14 +64,17 @@ export default function LandingPage({ onSignIn }) {
         </a>
 
         <div className="nav-links">
-          <a href="#about">About</a>
-          <a href="#features">What We Offer</a>
-          <a href="#how-it-works">How It Works</a>
+          <a href="#about">{t("About")}</a>
+          <a href="#features">{t("What We Offer")}</a>
+          <a href="#how-it-works">{t("How It Works")}</a>
         </div>
 
-        <button className="signin-button" onClick={onSignIn}>
-          Sign In <span>→</span>
-        </button>
+        <div className="nav-actions">
+          <LanguageToggle />
+          <button className="signin-button" onClick={onSignIn}>
+            {t("Sign In")} <span>→</span>
+          </button>
+        </div>
       </nav>
 
       {/* HERO */}
@@ -78,36 +85,34 @@ export default function LandingPage({ onSignIn }) {
         <div className="hero-content">
           <div className="hero-tag">
             <span></span>
-            A SMARTER WAY TO MANAGE YOUR DAIRY
+            {t("A SMARTER WAY TO MANAGE YOUR DAIRY")}
           </div>
 
           <h1>
-            Dairy Management,
+            {t("Dairy Management,")}
             <br />
-            Made <span>Simple.</span>
+            {t("Made")} <span>{t("Simple.")}</span>
           </h1>
 
           <p>
-            Welcome to DairyFlow — a simple and organized way to
-            manage your daily milk delivery business. Move beyond
-            handwritten registers and keep your customer records,
-            milk quantities, attendance and payments together in
-            one place.
+            {t(
+              "Welcome to DairyFlow — a simple and organized way to manage your daily milk delivery business. Move beyond handwritten registers and keep your customer records, milk quantities, attendance and payments together in one place."
+            )}
           </p>
 
           <div className="hero-buttons">
             <button className="hero-button" onClick={onSignIn}>
-              Get Started <span>→</span>
+              {t("Get Started")} <span>→</span>
             </button>
             <a href="#about" className="learn-button">
-              Discover DairyFlow <span>↓</span>
+              {t("Discover DairyFlow")} <span>↓</span>
             </a>
           </div>
 
           <div className="hero-trust">
-            <span>✓</span> Organized records
-            <span>✓</span> Easy tracking
-            <span>✓</span> Simple management
+            <span>✓</span> {t("Organized records")}
+            <span>✓</span> {t("Easy tracking")}
+            <span>✓</span> {t("Simple management")}
           </div>
         </div>
 
@@ -117,31 +122,31 @@ export default function LandingPage({ onSignIn }) {
           <div className="hero-main-card">
             <div className="hero-card-top">
               <div>
-                <small>DAILY DAIRY MANAGEMENT</small>
-                <h3>Your Dairy at a Glance</h3>
+                <small>{t("DAILY DAIRY MANAGEMENT")}</small>
+                <h3>{t("Your Dairy at a Glance")}</h3>
               </div>
               <span className="hero-card-icon">🥛</span>
             </div>
 
             <div className="hero-milk-illustration">
               <div className="milk-circle">🥛</div>
-              <span>Fresh milk, organized records.</span>
+              <span>{t("Fresh milk, organized records.")}</span>
             </div>
 
             <div className="hero-card-bottom">
               <div>
                 <span className="mini-icon green">✓</span>
                 <div>
-                  <strong>Attendance</strong>
-                  <small>Daily delivery records</small>
+                  <strong>{t("Attendance")}</strong>
+                  <small>{t("Daily delivery records")}</small>
                 </div>
               </div>
 
               <div>
                 <span className="mini-icon yellow">₹</span>
                 <div>
-                  <strong>Payments</strong>
-                  <small>Organized billing</small>
+                  <strong>{t("Payments")}</strong>
+                  <small>{t("Organized billing")}</small>
                 </div>
               </div>
             </div>
@@ -152,11 +157,14 @@ export default function LandingPage({ onSignIn }) {
       {/* ABOUT */}
       <section className="about-section" id="about">
         <div className="section-heading">
-          <span className="section-tag">GET TO KNOW US</span>
-          <h2>What is <span>DairyFlow?</span></h2>
+          <span className="section-tag">{t("GET TO KNOW US")}</span>
+          <h2>
+            {t("What is")} <span>{t("DairyFlow?")}</span>
+          </h2>
           <p>
-            A simple digital solution for everyday dairy business
-            management.
+            {t(
+              "A simple digital solution for everyday dairy business management."
+            )}
           </p>
         </div>
 
@@ -165,46 +173,53 @@ export default function LandingPage({ onSignIn }) {
             <div className="about-image-circle">
               <span>🐄</span>
               <div className="about-image-label">
-                <strong>From Daily Deliveries</strong>
-                <small>To Organized Records</small>
+                <strong>{t("From Daily Deliveries")}</strong>
+                <small>{t("To Organized Records")}</small>
               </div>
             </div>
 
             <div className="about-small-card">
               <span>🌿</span>
               <div>
-                <strong>Simple by Design</strong>
-                <small>Made for everyday use</small>
+                <strong>{t("Simple by Design")}</strong>
+                <small>{t("Made for everyday use")}</small>
               </div>
             </div>
           </div>
 
           <div className="about-text">
-            <h3>Less paperwork. More organized work.</h3>
+            <h3>{t("Less paperwork. More organized work.")}</h3>
             <p>
-              Managing a dairy business involves keeping track of
-              several things every single day — which customers
-              received milk, how much milk was delivered, who has
-              made a payment and what is still pending.
+              {t(
+                "Managing a dairy business involves keeping track of several things every single day — which customers received milk, how much milk was delivered, who has made a payment and what is still pending."
+              )}
             </p>
             <p>
-              Traditionally, these details are maintained in
-              notebooks and registers. Finding old records,
-              calculating monthly quantities and checking payments
-              can take valuable time.
+              {t(
+                "Traditionally, these details are maintained in notebooks and registers. Finding old records, calculating monthly quantities and checking payments can take valuable time."
+              )}
             </p>
             <p>
-              <strong>DairyFlow makes this process easier.</strong>
-              It brings important dairy records together in one
-              organized digital platform, helping reduce manual
-              paperwork and making everyday management simpler.
+              <strong>{t("DairyFlow makes this process easier.")}</strong>{" "}
+              {t(
+                "It brings important dairy records together in one organized digital platform, helping reduce manual paperwork and making everyday management simpler."
+              )}
             </p>
 
             <div className="about-points">
-              <div><span>✓</span> Replace scattered handwritten records</div>
-              <div><span>✓</span> Keep daily milk delivery information together</div>
-              <div><span>✓</span> Find customer records more conveniently</div>
-              <div><span>✓</span> Make everyday dairy management easier</div>
+              <div>
+                <span>✓</span> {t("Replace scattered handwritten records")}
+              </div>
+              <div>
+                <span>✓</span>{" "}
+                {t("Keep daily milk delivery information together")}
+              </div>
+              <div>
+                <span>✓</span> {t("Find customer records more conveniently")}
+              </div>
+              <div>
+                <span>✓</span> {t("Make everyday dairy management easier")}
+              </div>
             </div>
           </div>
         </div>
@@ -213,11 +228,14 @@ export default function LandingPage({ onSignIn }) {
       {/* FEATURES */}
       <section className="features-section" id="features">
         <div className="section-heading">
-          <span className="section-tag">EVERYTHING IN ONE PLACE</span>
-          <h2>What can you do with <span>DairyFlow?</span></h2>
+          <span className="section-tag">{t("EVERYTHING IN ONE PLACE")}</span>
+          <h2>
+            {t("What can you")} <span>{t("do with DairyFlow?")}</span>
+          </h2>
           <p>
-            All the essential records your daily dairy business needs,
-            organized in one place.
+            {t(
+              "All the essential records your daily dairy business needs, organized in one place."
+            )}
           </p>
         </div>
 
@@ -228,8 +246,8 @@ export default function LandingPage({ onSignIn }) {
                 <span className="feature-icon">{feature.icon}</span>
                 <span className="feature-number">{feature.number}</span>
               </div>
-              <h3>{feature.title}</h3>
-              <p>{feature.description}</p>
+              <h3>{t(feature.title)}</h3>
+              <p>{t(feature.description)}</p>
               <div className="feature-line"></div>
             </div>
           ))}
@@ -239,10 +257,14 @@ export default function LandingPage({ onSignIn }) {
       {/* HOW IT WORKS */}
       <section className="how-section" id="how-it-works">
         <div className="section-heading">
-          <span className="section-tag">A SIMPLE PROCESS</span>
-          <h2>How DairyFlow <span>Works</span></h2>
+          <span className="section-tag">{t("A SIMPLE PROCESS")}</span>
+          <h2>
+            {t("How DairyFlow")} <span>{t("Works")}</span>
+          </h2>
           <p>
-            Keep your everyday dairy records organized in a few simple steps.
+            {t(
+              "Keep your everyday dairy records organized in a few simple steps."
+            )}
           </p>
         </div>
 
@@ -250,10 +272,11 @@ export default function LandingPage({ onSignIn }) {
           <div className="step-card">
             <div className="step-number">01</div>
             <div className="step-icon">👥</div>
-            <h3>Manage Customers</h3>
+            <h3>{t("Manage Customers")}</h3>
             <p>
-              Keep customer details organized and easily access
-              individual customer records.
+              {t(
+                "Keep customer details organized and easily access individual customer records."
+              )}
             </p>
           </div>
 
@@ -262,10 +285,11 @@ export default function LandingPage({ onSignIn }) {
           <div className="step-card">
             <div className="step-number">02</div>
             <div className="step-icon">🥛</div>
-            <h3>Record Daily Deliveries</h3>
+            <h3>{t("Record Daily Deliveries")}</h3>
             <p>
-              Update attendance and milk quantities according to
-              each day's delivery.
+              {t(
+                "Update attendance and milk quantities according to each day's delivery."
+              )}
             </p>
           </div>
 
@@ -274,10 +298,11 @@ export default function LandingPage({ onSignIn }) {
           <div className="step-card">
             <div className="step-number">03</div>
             <div className="step-icon">📊</div>
-            <h3>View Your Records</h3>
+            <h3>{t("View Your Records")}</h3>
             <p>
-              Check payment information and access organized
-              reports whenever required.
+              {t(
+                "Check payment information and access organized reports whenever required."
+              )}
             </p>
           </div>
         </div>
@@ -287,12 +312,12 @@ export default function LandingPage({ onSignIn }) {
       <section className="benefits-section">
         <div className="benefits-content">
           <div>
-            <span className="section-tag">WHY DAIRYFLOW?</span>
-            <h2>Bring simplicity to your everyday dairy work.</h2>
+            <span className="section-tag">{t("WHY DAIRYFLOW?")}</span>
+            <h2>{t("Bring simplicity to your everyday dairy work.")}</h2>
             <p>
-              Your time is valuable. Your records matter.
-              DairyFlow helps bring both together with a clean,
-              convenient and organized way to manage daily operations.
+              {t(
+                "Your time is valuable. Your records matter. DairyFlow helps bring both together with a clean, convenient and organized way to manage daily operations."
+              )}
             </p>
           </div>
 
@@ -300,32 +325,32 @@ export default function LandingPage({ onSignIn }) {
             <div>
               <span>✓</span>
               <div>
-                <strong>Everything together</strong>
-                <small>Important dairy records in one place.</small>
+                <strong>{t("Everything together")}</strong>
+                <small>{t("Important dairy records in one place.")}</small>
               </div>
             </div>
 
             <div>
               <span>✓</span>
               <div>
-                <strong>Easy to understand</strong>
-                <small>A simple interface for everyday tasks.</small>
+                <strong>{t("Easy to understand")}</strong>
+                <small>{t("A simple interface for everyday tasks.")}</small>
               </div>
             </div>
 
             <div>
               <span>✓</span>
               <div>
-                <strong>Better record keeping</strong>
-                <small>Keep track of deliveries and payments.</small>
+                <strong>{t("Better record keeping")}</strong>
+                <small>{t("Keep track of deliveries and payments.")}</small>
               </div>
             </div>
 
             <div>
               <span>✓</span>
               <div>
-                <strong>Convenient access</strong>
-                <small>Find the information you need more easily.</small>
+                <strong>{t("Convenient access")}</strong>
+                <small>{t("Find the information you need more easily.")}</small>
               </div>
             </div>
           </div>
@@ -338,21 +363,22 @@ export default function LandingPage({ onSignIn }) {
         <div className="cta-decoration cta-decoration-two"></div>
 
         <span className="cta-icon">🥛</span>
-        <span className="cta-tag">WELCOME TO DAIRYFLOW</span>
+        <span className="cta-tag">{t("WELCOME TO DAIRYFLOW")}</span>
 
         <h2>
-          Make dairy management
+          {t("Make dairy management")}
           <br />
-          a little more effortless.
+          {t("a little more effortless.")}
         </h2>
 
         <p>
-          Start managing your daily dairy records in a simpler,
-          smarter and more organized way.
+          {t(
+            "Start managing your daily dairy records in a simpler, smarter and more organized way."
+          )}
         </p>
 
         <button className="cta-button" onClick={onSignIn}>
-          Sign In to DairyFlow <span>→</span>
+          {t("Sign In to DairyFlow")} <span>→</span>
         </button>
       </section>
 
@@ -369,42 +395,40 @@ export default function LandingPage({ onSignIn }) {
             </div>
 
             <p>
-              Making everyday dairy business management
-              simpler, clearer and more organized.
+              {t(
+                "Making everyday dairy business management simpler, clearer and more organized."
+              )}
             </p>
           </div>
 
           <div className="footer-links">
-            <h4>Explore</h4>
-            <a href="#home">Home</a>
-            <a href="#about">About DairyFlow</a>
-            <a href="#features">What We Offer</a>
-            <a href="#how-it-works">How It Works</a>
+            <h4>{t("Explore")}</h4>
+            <a href="#home">{t("Home")}</a>
+            <a href="#about">{t("About DairyFlow")}</a>
+            <a href="#features">{t("What We Offer")}</a>
+            <a href="#how-it-works">{t("How It Works")}</a>
           </div>
 
           <div className="footer-links">
-            <h4>Get Started</h4>
-            <a href="#about">Know About Us</a>
-            <a href="#features">Our Features</a>
-            <button onClick={onSignIn}>Sign In →</button>
+            <h4>{t("Get Started")}</h4>
+            <a href="#about">{t("Know About Us")}</a>
+            <a href="#features">{t("Our Features")}</a>
+            <button onClick={onSignIn}>{t("Sign In")} →</button>
           </div>
 
           <div className="footer-note">
             <span>🌱</span>
-            <h4>Simple records. Better management.</h4>
-            <p>
-              A digital step towards organized dairy operations.
-            </p>
+            <h4>{t("Simple records. Better management.")}</h4>
+            <p>{t("A digital step towards organized dairy operations.")}</p>
           </div>
         </div>
 
         <div className="footer-bottom">
           <span>
-            © {new Date().getFullYear()} DairyFlow by Raj Enterprises. All rights reserved.
+            © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
+            {t("All rights reserved.")}
           </span>
-          <span>
-            Designed by Amitash, Abhishek and Nisha
-          </span>
+          <span>{t("Designed by")} Amitash, Abhishek and Nisha</span>
         </div>
       </footer>
     </div>

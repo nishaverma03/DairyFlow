@@ -7,6 +7,47 @@ const destinations = [
   { page: "Settings", label: "Settings", Icon: Settings },
 ];
 
+const brandButton = {
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  background: "none",
+  border: "none",
+  padding: 0,
+  cursor: "pointer",
+  color: "inherit",
+  textAlign: "left",
+};
+
+const brandIcon = {
+  display: "grid",
+  placeItems: "center",
+  width: 44,
+  height: 44,
+  borderRadius: 12,
+  background: "#0f7b4f",
+  color: "#fff",
+  flexShrink: 0,
+};
+
+const brandName = {
+  display: "block",
+  fontSize: 22,
+  fontWeight: 700,
+  lineHeight: 1.1,
+  textTransform: "none",
+};
+
+const brandBy = {
+  display: "block",
+  marginTop: 2,
+  fontSize: 11,
+  fontWeight: 500,
+  lineHeight: 1.1,
+  textTransform: "none",
+  opacity: 0.7,
+};
+
 export default function Navbar({ dark, page, setPage, goHome, logout }) {
   const active = page.startsWith("Admin") ? "Administration"
     : ["CustomerProfile", "ReceiverCalendar", "Module", "Menu"].includes(page) ? "Home" : page;
@@ -14,9 +55,23 @@ export default function Navbar({ dark, page, setPage, goHome, logout }) {
   return (
     <header className="df-header" data-dark={dark}>
       <div className="df-header-inner">
-        <button className="df-brand" onClick={goHome} aria-label="DairyFlow home">
-          <span><Milk size={23} aria-hidden="true" /></span>DairyFlow
+        <button
+          type="button"
+          className="df-brand-new"
+          style={brandButton}
+          onClick={goHome}
+          aria-label="DairyFlow home"
+        >
+          <span style={brandIcon}>
+            <Milk size={23} aria-hidden="true" />
+          </span>
+
+          <span style={{ display: "block" }}>
+            <span style={brandName}>DairyFlow</span>
+            <span style={brandBy}>by Raj Enterprise</span>
+          </span>
         </button>
+
         <nav className="df-nav" aria-label="Main navigation">
           {destinations.map(({ page: target, label, Icon }) => (
             <button key={target} aria-current={active === target ? "location" : undefined}
