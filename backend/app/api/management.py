@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 
 from app.auth import valid_session
 from app.database import get_engine
-from app.models import Attendance, Customer, MilkRate
+from app.models import Attendance, Customer, MilkRate, AutomaticAttendanceCursor
+from app.attendance_automation import business_today
 from app.schemas import AttendanceInput, CustomerInput, CustomerView, RateInput
 
 bearer = HTTPBearer(auto_error=False)
@@ -101,8 +102,12 @@ def read_customer(customer_id: int, db: DB):
 
 
 def save_customer(db, customer):
+    is_new = customer.id is None
     db.add(customer)
     try:
+        db.flush()
+        if is_new:
+            db.add(AutomaticAttendanceCursor(customer_id=customer.id, next_day=business_today()))
         db.commit()
     except IntegrityError as error:
         db.rollback()
@@ -204,6 +209,9 @@ def clear_attendance(customer_id: int, day: date, db: DB):
         )
     )
 
+    cursor = db.get(AutomaticAttendanceCursor, customer_id)
+    if cursor and day < cursor.next_day:
+        cursor.next_day = day
     db.commit()
     return Response(status_code=204)
 

@@ -1,3 +1,4 @@
+import { deliveryAmount } from "../utils/money.js";
 const Home = ({
   dark,
   setPage,
@@ -34,7 +35,7 @@ const Home = ({
       <div className={`rounded-2xl p-6 border shadow-sm ${card}`}>
         <p className={muted}>Total Milk Today</p>
         <h2 className="text-3xl font-bold text-green-500 mt-2">
-          {totalMilk.toFixed(1)} L
+          {totalMilk.toFixed(3)} L
         </h2>
       </div>
 
@@ -205,7 +206,7 @@ const Home = ({
               </p>
 
               <p className="text-xl font-bold">
-                ₹{(customer.milk * customer.rate).toFixed(2)}
+                ₹{deliveryAmount(customer.milk, customer.rate).toFixed(2)}
               </p>
             </div>
           </div>

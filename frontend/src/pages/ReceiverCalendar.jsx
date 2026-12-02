@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from "react";
+import { localDay } from "../utils/dates.js";
+import { useEffect, useState, useRef, useLayoutEffect, useCallback } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
 export default function ReceiverCalendar({
@@ -13,7 +14,7 @@ export default function ReceiverCalendar({
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const firstDay = new Date(year, month, 1).getDay();
 
-  const today = new Date();
+  const today = new Date(localDay() + "T00:00:00");
   today.setHours(0, 0, 0, 0);
 
   const todayKey = dateKey(today);
@@ -21,7 +22,6 @@ export default function ReceiverCalendar({
 
   const [records, setRecords] = useState({});
   const [loading, setLoading] = useState(true);
-  const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [savingDates, setSavingDates] = useState([]);
   const [editDate, setEditDate] = useState("");
   const [editQuantity, setEditQuantity] = useState("");
@@ -31,11 +31,12 @@ export default function ReceiverCalendar({
 
   const recordsRef = useRef({});
   const savingRef = useRef(new Set());
-  const autoProcessedRef = useRef(new Set());
   const currentScopeRef = useRef(scope);
 
-  currentScopeRef.current = scope;
-  recordsRef.current = records;
+  useLayoutEffect(() => {
+    currentScopeRef.current = scope;
+    recordsRef.current = records;
+  }, [scope, records]);
 
   // -----------------------------------------
   // HELPERS
@@ -65,7 +66,7 @@ export default function ReceiverCalendar({
   // Backend may return:
   // "2026-12-01", "2026-12-01T00:00:00", or 1.
 
-  const normalizeRecordDate = (value) => {
+  const normalizeRecordDate = useCallback((value) => {
     if (typeof value === "number" || /^\d{1,2}$/.test(String(value))) {
       const dayNumber = Number(value);
 
@@ -81,7 +82,7 @@ export default function ReceiverCalendar({
     }
 
     return "";
-  };
+  }, [daysInMonth, dateKey, year, month]);
 
   // -----------------------------------------
   // LOAD ATTENDANCE
@@ -92,7 +93,6 @@ export default function ReceiverCalendar({
 
     async function loadAttendance() {
       setLoading(true);
-      setAttendanceLoaded(false);
       setError("");
       setSuccess("");
       setRecords({});
@@ -134,7 +134,6 @@ export default function ReceiverCalendar({
         if (!cancelled) {
           recordsRef.current = loadedRecords;
           setRecords(loadedRecords);
-          setAttendanceLoaded(true);
         }
       } catch (err) {
         if (!cancelled) {
@@ -152,108 +151,7 @@ export default function ReceiverCalendar({
     return () => {
       cancelled = true;
     };
-  }, [selectedCustomer.id, year, month]);
-
-  // -----------------------------------------
-  // AUTOMATIC ABSENT
-  //
-  // Unmarked date:
-  // Date ends -> 24 hours grace period ->
-  // Automatically saved as Absent.
-  //
-  // Existing Present/Absent records are preserved.
-  // -----------------------------------------
-
-  useEffect(() => {
-    if (!attendanceLoaded || loading) return;
-
-    const scopeAtStart = scope;
-
-    async function processUnmarkedDates() {
-      const now = new Date();
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const date = new Date(year, month, day);
-        const key = dateKey(date);
-        const uniqueKey = `${selectedCustomer.id}-${key}`;
-
-        // Do not mark future dates.
-        if (date > today) continue;
-
-        // Check the latest loaded records.
-        if (recordsRef.current[key]) continue;
-
-        // Date ends at midnight after that date.
-        // Add 24 hours of grace period.
-        const deadline = new Date(year, month, day + 2);
-
-        if (now < deadline) continue;
-
-        // Avoid repeating the same automatic request.
-        if (autoProcessedRef.current.has(uniqueKey)) continue;
-
-        if (!startSaving(key)) continue;
-
-        autoProcessedRef.current.add(uniqueKey);
-
-        try {
-          const result = await apiRequest(
-            `/api/customers/${selectedCustomer.id}/attendance/${key}`,
-            {
-              method: "PUT",
-              body: JSON.stringify({
-                status: "Absent",
-                milk: null,
-              }),
-            }
-          );
-
-          const savedRecord = {
-            status: result?.status || "Absent",
-            milk: 0,
-            rate: result?.rate ?? selectedCustomer.rate,
-          };
-
-          // Only update the displayed calendar if the
-          // customer/month is still the one being viewed.
-          if (currentScopeRef.current === scopeAtStart) {
-            recordsRef.current = {
-              ...recordsRef.current,
-              [key]: savedRecord,
-            };
-
-            setRecords((previous) => ({
-              ...previous,
-              [key]: savedRecord,
-            }));
-          }
-        } catch (err) {
-          autoProcessedRef.current.delete(uniqueKey);
-
-          if (currentScopeRef.current === scopeAtStart) {
-            setError(
-              `Automatic marking failed for ${key}: ${
-                err.message || "Please try again."
-              }`
-            );
-          }
-        } finally {
-          stopSaving(key);
-        }
-      }
-    }
-
-    processUnmarkedDates();
-  }, [
-    attendanceLoaded,
-    loading,
-    selectedCustomer.id,
-    selectedCustomer.rate,
-    year,
-    month,
-    daysInMonth,
-    dateKey,
-  ]);
+  }, [selectedCustomer.id, year, month, normalizeRecordDate]);
 
   // -----------------------------------------
   // SUMMARY

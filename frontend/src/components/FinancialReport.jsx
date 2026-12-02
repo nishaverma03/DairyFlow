@@ -1,29 +1,26 @@
+import TestReportEmail from "./TestReportEmail.jsx";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
 
-export function localDay() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+import { localDay } from "../utils/dates.js";
 
-export default function FinancialReport({ customer }) {
+export default function FinancialReport({ customer, showEmailTest = false }) {
   const [month, setMonth] = useState(localDay().slice(0, 7));
-  const [data, setData] = useState(null);
+  const [savedData, setSavedData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    setData(null);
-    setError("");
     if (!month) return;
     const [year, number] = month.split("-");
     apiRequest(`/api/reports/${year}/${Number(number)}`).then(result => {
-      if (active) setData(result);
+      if (active) setSavedData({ month, retry, value: result });
     }).catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [month, retry]);
 
+  const data = savedData?.month === month && savedData?.retry === retry ? savedData.value : null;
   const rows = (data?.customers || []).filter(row => !customer || row.customer_id === customer.id);
   const entries = (data?.deliveries || []).filter(row => !customer || row.customer_id === customer.id);
   const paise = rows.reduce((sum, row) => sum + Math.round(Number(row.amount) * 100), 0);
@@ -68,11 +65,12 @@ export default function FinancialReport({ customer }) {
 
   return <section className="my-5">
     <label className="block font-semibold">Report month
-      <input type="month" value={month} onChange={e=>setMonth(e.target.value)}
+      <input type="month" value={month} onChange={e=>{setError("");setMonth(e.target.value);}}
         className="block my-3 rounded-lg border px-3 py-2 bg-white text-gray-900" />
     </label>
+    {showEmailTest && <TestReportEmail key={month} month={month} />}
     <p className="text-sm mb-4">Charges use the quantity and rate saved for each delivery.</p>
-    {error && <p role="alert">{error} <button onClick={()=>setRetry(r=>r+1)} className="underline">Retry</button></p>}
+    {error && <p role="alert">{error} <button onClick={()=>{setError("");setRetry(r=>r+1);}} className="underline">Retry</button></p>}
     {!month ? <p>Select a month.</p> : !data && !error ? <p role="status">Loading saved deliveries…</p> : data && <>
       <div className="rounded-xl bg-green-100 text-green-950 p-4 mb-4">
         <p>Total milk purchased · {month}</p>

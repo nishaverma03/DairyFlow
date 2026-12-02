@@ -1,3 +1,4 @@
+import { deliveryAmount } from "../utils/money.js";
 const AdminReceivers = ({
   dark,
   setPage,
@@ -11,7 +12,7 @@ const AdminReceivers = ({
   setNewCustomerMilk,
   addCustomer,
   removeCustomer,
-  removingCustomer,
+  removingCustomer = null,
   bg,
   card,
   muted,
@@ -90,7 +91,7 @@ const AdminReceivers = ({
           <div className="rounded-lg bg-white px-4 py-3 text-right shadow-sm">
             <p className="text-xs text-gray-500">Estimated amount</p>
             <p className="text-xl font-bold text-gray-900">
-              ₹{((Number(newCustomerMilk) > 0 ? Number(newCustomerMilk) : 0) * todayMilkRate).toFixed(2)}
+              ₹{deliveryAmount(newCustomerMilk, todayMilkRate).toFixed(2)}
             </p>
           </div>
         </div>
@@ -135,7 +136,7 @@ const AdminReceivers = ({
                 <td className="p-4">{customer.milk} L</td>
                 <td className="p-4">₹{customer.rate}</td>
                 <td className="p-4 font-semibold">
-                  ₹{(customer.milk * customer.rate).toFixed(2)}
+                  ₹{deliveryAmount(customer.milk, customer.rate).toFixed(2)}
                 </td>
                 <td className="p-4">
                   <button
