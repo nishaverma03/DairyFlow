@@ -18,11 +18,7 @@ from app.models import Base
 
 router = APIRouter(prefix="/api/password", tags=["Password recovery"])
 log = logging.getLogger(__name__)
-MESSAGE = "If this is the admin email, a reset link will arrive shortly. Check your inbox and spam folder."
-
-
-class ResetRequest(BaseModel):
-    email: str = Field(min_length=3, max_length=254)
+MESSAGE = "A reset link has been requested for the admin report email. Check that inbox and spam folder. Please wait at least one minute before requesting another link."
 
 
 class ResetPassword(BaseModel):
@@ -59,12 +55,24 @@ def limit_requests(request):
         db.commit()
 
 
-def deliver_reset(submitted_email):
-    # Run every email lookup in the background so the HTTP response is uniform.
+def recovery_recipient():
+    # Use exactly the same private Railway setting as monthly Excel reports.
+    recipient = os.getenv("REPORT_ADMIN_EMAIL", "").strip()
+    if not recipient or "@" not in recipient or any(c in recipient for c in "\r\n"):
+        raise HTTPException(503, "The admin report email is not configured.")
+    return recipient
+
+
+def reset_digest(token, recipient):
+    # Changing the recovery mailbox invalidates links sent to the old mailbox.
+    return digest(token + "\0" + recipient.lower())
+
+
+def deliver_reset():
+    # Email delivery runs in the background; never accept a browser-supplied recipient.
     try:
         email, _, _ = configuration()
-        if not secrets.compare_digest(submitted_email.encode(), email.encode()):
-            return
+        recipient = recovery_recipient()
         api_key = os.getenv("BREVO_API_KEY", "").strip()
         sender = os.getenv("REPORT_SENDER_EMAIL", "").strip()
         if not api_key or not sender:
@@ -80,14 +88,14 @@ def deliver_reset(submitted_email):
                 row.mail_window, row.mail_count = now, 0
             if row.mail_count >= 5:
                 return
-            row.reset_digest, row.reset_expires = digest(token), now + 900
+            row.reset_digest, row.reset_expires = reset_digest(token, recipient), now + 900
             row.last_sent, row.mail_count = now, row.mail_count + 1
             db.commit()
         # Fixed trusted URL: never construct recovery URLs from request Host headers.
         link = "https://dairyflow.nv200303.workers.dev/#reset-password=" + token
         payload = {
             "sender": {"name": "DairyFlow", "email": sender},
-            "to": [{"email": email}],
+            "to": [{"email": recipient}],
             "subject": "Reset your DairyFlow admin password",
             "textContent": "Use this link to set a new password: " + link +
                 "\nThis link expires in 15 minutes and works once. If you did not request it, ignore this email.",
@@ -109,10 +117,10 @@ def deliver_reset(submitted_email):
 
 
 @router.post("/forgot", status_code=202)
-def forgot_password(body: ResetRequest, request: Request, response: Response, background: BackgroundTasks):
+def forgot_password(request: Request, response: Response, background: BackgroundTasks):
     limit_requests(request)
     response.headers["Cache-Control"] = "no-store"
-    background.add_task(deliver_reset, body.email.strip().lower())
+    background.add_task(deliver_reset)
     return {"message": MESSAGE}
 
 
@@ -122,9 +130,10 @@ def reset_password(body: ResetPassword, request: Request, response: Response):
     if body.password != body.confirm_password:
         raise HTTPException(400, "The passwords do not match.")
     email, _, _ = configuration()
+    recipient = recovery_recipient()
     with Session(get_engine()) as db:
         row = credential(db, email, os.environ["ADMIN_PASSWORD_HASH"])
-        if not row.reset_digest or row.reset_expires <= int(time.time()) or not secrets.compare_digest(row.reset_digest, digest(body.token)):
+        if not row.reset_digest or row.reset_expires <= int(time.time()) or not secrets.compare_digest(row.reset_digest, reset_digest(body.token, recipient)):
             raise HTTPException(400, "This reset link is invalid or expired. Please request a new one.")
         row.password_hash = PASSWORDS.hash(body.password)
         row.reset_digest, row.reset_expires = None, 0

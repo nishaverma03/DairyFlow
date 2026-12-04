@@ -2,7 +2,6 @@ import { useState } from "react";
 import { passwordRequest } from "../api/dairyApi.js";
 
 export default function PasswordRecovery({ token = "", onBack }) {
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,7 +22,7 @@ export default function PasswordRecovery({ token = "", onBack }) {
     try {
       const result = await passwordRequest(token ? "reset" : "forgot", token
         ? { token, password, confirm_password: confirm }
-        : { email: email.trim() });
+        : {});
       setMessage(result.message);
       setPassword("");
       setConfirm("");
@@ -39,19 +38,17 @@ export default function PasswordRecovery({ token = "", onBack }) {
     <section className="df-login w-full max-w-md bg-white rounded-3xl shadow-xl p-8 border border-green-100">
       <h1 className="text-3xl font-bold text-green-800 text-center">DairyFlow</h1>
       <h2 className="text-xl font-semibold text-gray-800 mt-7">{token ? "Set a new password" : "Forgot password?"}</h2>
-      <p className="text-gray-500 mt-2 mb-6">{token ? "Choose a password with 12–128 characters. All existing sessions will be signed out." : "Enter your admin email. We will email you a link to reset your password."}</p>
+      <p className="text-gray-500 mt-2 mb-6">{token ? "Choose a password with 12–128 characters. All existing sessions will be signed out." : "We will send a reset link to the admin email that receives your monthly Excel reports."}</p>
       {!finished && <form onSubmit={submit}>
         <fieldset disabled={busy}>
-          {token ? <>
+          {token && <>
             <label className="block text-gray-700 font-semibold">New password
               <input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={password} onChange={e => setPassword(e.target.value)} />
             </label>
             <label className="block text-gray-700 font-semibold">Confirm new password
               <input className={inputClass} type="password" autoComplete="new-password" minLength={12} maxLength={128} required value={confirm} onChange={e => setConfirm(e.target.value)} />
             </label>
-          </> : <label className="block text-gray-700 font-semibold">Admin email
-            <input className={inputClass} type="email" autoComplete="email" maxLength={254} required value={email} onChange={e => setEmail(e.target.value)} />
-          </label>}
+          </>}
           <button className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white rounded-xl py-3 font-semibold" type="submit">{busy ? "Please wait…" : token ? "Save new password" : "Send reset link"}</button>
         </fieldset>
       </form>}
