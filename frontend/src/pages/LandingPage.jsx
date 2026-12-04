@@ -1,8 +1,9 @@
+
 import "./LandingPage.css";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import LanguageToggle from "../components/LanguageToggle.jsx";
 
-// Keep the English text here. It is translated with t() when rendered.
+// Features (Payment Management removed)
 const features = [
   {
     icon: "📅",
@@ -26,25 +27,18 @@ const features = [
     number: "03",
   },
   {
-    icon: "💰",
-    title: "Payment Management",
-    description:
-      "Maintain payment records and keep track of customer bills without depending on handwritten calculations.",
-    number: "04",
-  },
-  {
     icon: "📊",
     title: "Reports & Summary",
     description:
       "View organized records and understand milk deliveries, quantities and payments through reports.",
-    number: "05",
+    number: "04",
   },
   {
     icon: "📄",
     title: "Downloadable Records",
     description:
       "Generate individual customer records and keep useful reports available whenever needed.",
-    number: "06",
+    number: "05",
   },
 ];
 
@@ -189,16 +183,19 @@ export default function LandingPage({ onSignIn }) {
 
           <div className="about-text">
             <h3>{t("Less paperwork. More organized work.")}</h3>
+
             <p>
               {t(
                 "Managing a dairy business involves keeping track of several things every single day — which customers received milk, how much milk was delivered, who has made a payment and what is still pending."
               )}
             </p>
+
             <p>
               {t(
                 "Traditionally, these details are maintained in notebooks and registers. Finding old records, calculating monthly quantities and checking payments can take valuable time."
               )}
             </p>
+
             <p>
               <strong>{t("DairyFlow makes this process easier.")}</strong>{" "}
               {t(

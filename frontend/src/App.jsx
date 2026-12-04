@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
@@ -24,6 +23,8 @@ import MenuPage from "./pages/MenuPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
+import FarmManagementPage from "./pages/FarmManagementPage.jsx";
+
 export default function App() {
   const { t } = useLanguage();
 
@@ -31,7 +32,6 @@ export default function App() {
     !!savedSession()
   );
 
-  // Landing page is shown when there is no active session.
   const [showLanding, setShowLanding] = useState(
     !savedSession()
   );
@@ -73,7 +73,7 @@ export default function App() {
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerMilk, setNewCustomerMilk] = useState("1");
 
-  // Load customers from backend when App starts
+  // Load customers from backend
   useEffect(() => {
     const loadCustomers = async () => {
       try {
@@ -107,8 +107,10 @@ export default function App() {
     if (loggedIn) loadCustomers();
   }, [loggedIn]);
 
+  // Daily and monthly summary
   const [dailySummary, setDailySummary] = useState(null);
   const [dailyError, setDailyError] = useState("");
+  const [monthlySales, setMonthlySales] = useState(0);
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -117,6 +119,7 @@ export default function App() {
 
     setDailySummary(null);
     setDailyError("");
+    setMonthlySales(0);
 
     const day = localDay();
     const [year, month] = day.split("-");
@@ -128,9 +131,30 @@ export default function App() {
       .then(([report, rate]) => {
         if (!active) return;
 
-        const entries = report.deliveries.filter(
+        const deliveries = Array.isArray(report.deliveries)
+          ? report.deliveries
+          : [];
+
+        const entries = deliveries.filter(
           (row) => row.day === day
         );
+
+        // Monthly milk sales from all Present delivery records
+        const monthPrefix = day.slice(0, 7);
+
+        const monthlyEntries = deliveries.filter(
+          (row) =>
+            typeof row.day === "string" &&
+            row.day.startsWith(monthPrefix) &&
+            row.status === "Present"
+        );
+
+        const calculatedMonthlySales = monthlyEntries.reduce(
+          (sum, row) => sum + Number(row.amount || 0),
+          0
+        );
+
+        setMonthlySales(calculatedMonthlySales);
 
         setDailySummary({
           milk: entries
@@ -498,10 +522,21 @@ export default function App() {
     setPage("Module");
   };
 
+  // Updated back navigation
   const goBack = () => {
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
+    } else if (
+      [
+        "FarmFeed",
+        "FarmMedicine",
+        "FarmHealth",
+        "FarmStaff",
+        "FarmInventory",
+      ].includes(page)
+    ) {
+      setPage("Administration");
     } else {
       goHome();
     }
@@ -567,6 +602,7 @@ export default function App() {
     }
 
     const current = window.history.state;
+
     const same =
       current &&
       current.screen === snapshot.screen &&
@@ -582,13 +618,11 @@ export default function App() {
       const s = event.state;
       if (!s || !s.dfNav) return;
 
-      // Logged out: back goes Login -> Landing
       if (!loggedIn) {
         setShowLanding(s.screen !== "login");
         return;
       }
 
-      // Logged in: never go back to landing/login screens
       if (s.screen !== "app") {
         window.history.pushState(
           {
@@ -621,6 +655,7 @@ export default function App() {
     };
 
     window.addEventListener("popstate", onPopState);
+
     return () => window.removeEventListener("popstate", onPopState);
   }, [loggedIn, page, selectedCustomer, module, customers]);
 
@@ -815,6 +850,25 @@ export default function App() {
             totalAmount={totalAmount}
             totalPresent={totalPresent}
             totalAbsent={totalAbsent}
+            monthlySales={monthlySales}
+            monthKey={localDay().slice(0, 7)}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {[
+          "FarmFeed",
+          "FarmMedicine",
+          "FarmHealth",
+          "FarmStaff",
+          "FarmInventory",
+        ].includes(page) && (
+          <FarmManagementPage
+            page={page}
+            setPage={setPage}
+            dark={dark}
             bg={bg}
             card={card}
             muted={muted}
