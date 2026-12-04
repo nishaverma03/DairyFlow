@@ -1,4 +1,6 @@
-from contextlib import asynccontextmanager
+
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -7,17 +9,28 @@ from app.api.management import router as management_router
 from app.api.routes import router
 from app.database import get_engine
 from app.models import Base
+from app.attendance_automation import attendance_loop, mark_missing_absent
 from app.auth import router as session_router
 from app.password_reset import router as password_router
+from app.report_email import router as report_email_router, monthly_email_loop
 
 
 @asynccontextmanager
 async def lifespan(app):
     engine = get_engine()
     Base.metadata.create_all(engine)
+    await asyncio.to_thread(mark_missing_absent, engine)
+    worker = asyncio.create_task(attendance_loop(engine))
+    email_worker = asyncio.create_task(monthly_email_loop())
     try:
         yield
     finally:
+        email_worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await email_worker
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
         engine.dispose()
 
 
@@ -43,8 +56,6 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(management_router)
-
-
 app.include_router(session_router)
-
+app.include_router(report_email_router)
 app.include_router(password_router)

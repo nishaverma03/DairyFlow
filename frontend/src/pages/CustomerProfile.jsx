@@ -1,8 +1,8 @@
+import { deliveryAmount } from "../utils/money.js";
 import PurchaseTotal from "../components/PurchaseTotal.jsx";
 
 const CustomerProfile = ({
   selectedCustomer,
-  calendarAttendance,
   openModule,
   goBack,
   bg,
@@ -52,13 +52,13 @@ const CustomerProfile = ({
         <div className="p-4 rounded-xl bg-orange-100 text-orange-900">
           <p className="text-sm">Regular delivery price</p>
           <h2 className="text-2xl font-bold">
-            ₹{(selectedCustomer.milk * selectedCustomer.rate).toFixed(2)}
+            ₹{deliveryAmount(selectedCustomer.milk, selectedCustomer.rate).toFixed(2)}
           </h2>
         </div>
       </div>
     </div>
 
-    <PurchaseTotal customer={selectedCustomer} calendarAttendance={calendarAttendance} />
+    <PurchaseTotal customer={selectedCustomer} />
 
     <h2 className="text-2xl font-bold mt-8 mb-5">
       Management Modules

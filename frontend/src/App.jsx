@@ -1,6 +1,7 @@
 import PasswordRecovery from "./components/PasswordRecovery.jsx";
-import { useState, useEffect, useRef } from "react";
-import { localDay } from "./components/FinancialReport.jsx";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
+import { localDay } from "./utils/dates.js";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
 
@@ -42,9 +43,10 @@ export default function App() {
     localStorage.getItem("dairyflow_theme") === "dark"
   );
 
-  const [page, setPage] = useState("Home");
-  const [selectedCustomer, setSelectedCustomer] = useState(null);
-  const [module, setModule] = useState("");
+  const [page, setPage] = useState(() => initialNavigation().page);
+  const [selectedCustomer, setSelectedCustomer] = useState(() => initialNavigation().customer);
+  const [module, setModule] = useState(() => initialNavigation().module);
+
   const [search, setSearch] = useState("");
 
   const [todayMilkRate, setTodayMilkRate] = useState(() => {
@@ -115,8 +117,7 @@ export default function App() {
   const [monthlySales, setMonthlySales] = useState(0);
 
   useEffect(() => {
-    if (!loggedIn) return;
-
+    if (!loggedIn || !["Home", "Administration", "AdminReceivers"].includes(page)) return;
     let active = true;
 
     setDailySummary(null);
@@ -125,9 +126,10 @@ export default function App() {
 
     const day = localDay();
     const [year, month] = day.split("-");
-
     Promise.all([
-      apiRequest(`/api/reports/${year}/${Number(month)}`),
+      page === "AdminReceivers"
+        ? Promise.resolve({ deliveries: [] })
+        : apiRequest(`/api/reports/${year}/${Number(month)}`),
       apiRequest(`/api/rates/${day}`),
     ])
       .then(([report, rate]) => {
@@ -136,14 +138,8 @@ export default function App() {
         const deliveries = Array.isArray(report.deliveries)
           ? report.deliveries
           : [];
-
-        const entries = deliveries.filter(
-          (row) => row.day === day
-        );
-
-        // Monthly milk sales from all Present delivery records
+        const entries = deliveries.filter((row) => row.day === day);
         const monthPrefix = day.slice(0, 7);
-
         const monthlyEntries = deliveries.filter(
           (row) =>
             typeof row.day === "string" &&
@@ -151,38 +147,31 @@ export default function App() {
             row.status === "Present"
         );
 
-        const calculatedMonthlySales = monthlyEntries.reduce(
-          (sum, row) => sum + Number(row.amount || 0),
-          0
+        setMonthlySales(
+          monthlyEntries.reduce(
+            (sum, row) => sum + Number(row.amount || 0),
+            0
+          )
         );
-
-        setMonthlySales(calculatedMonthlySales);
 
         setDailySummary({
           milk: entries
-            .filter((r) => r.status === "Present")
-            .reduce((sum, r) => sum + Number(r.milk), 0),
-
+            .filter((row) => row.status === "Present")
+            .reduce((sum, row) => sum + Number(row.milk), 0),
           amount:
             entries.reduce(
-              (sum, r) => sum + Math.round(Number(r.amount) * 100),
+              (sum, row) => sum + Math.round(Number(row.amount) * 100),
               0
             ) / 100,
-
-          present: entries.filter(
-            (r) => r.status === "Present"
-          ).length,
-
-          absent: entries.filter(
-            (r) => r.status === "Absent"
-          ).length,
+          present: entries.filter((row) => row.status === "Present").length,
+          absent: entries.filter((row) => row.status === "Absent").length,
         });
 
         setTodayMilkRate(Number(rate.rate));
         setMilkRateInput(String(rate.rate));
       })
-      .catch((e) => {
-        if (active) setDailyError(e.message);
+      .catch((error) => {
+        if (active) setDailyError(error.message);
       });
 
     return () => {
@@ -191,18 +180,14 @@ export default function App() {
   }, [page, loggedIn, customers]);
 
   // Calendar
-  const [calendarMonth, setCalendarMonth] = useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-  );
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const saved = initialNavigation().calendarMonth;
+    return new Date((saved || localDay().slice(0, 7)) + "-01T00:00:00");
+  });
 
-  const [calendarAttendance, setCalendarAttendance] = useState(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem("dairyflow_calendarAttendance") || "{}"
-      );
-    } catch {
-      return {};
-    }
+  useNavigationHistory({
+    page, customer: selectedCustomer, module, loggedIn, calendarMonth,
+    setPage, setCustomer: setSelectedCustomer, setModule, setCalendarMonth,
   });
 
   // Save milk rate
@@ -228,15 +213,11 @@ export default function App() {
     }
 
     try {
-      await apiRequest(`/api/rates/${localDay()}`, {
-        method: "PUT",
-        body: JSON.stringify({ rate: nextRate }),
-      });
+      await apiRequest(`/api/rates/${localDay()}`, {method:"PUT", body:JSON.stringify({rate:nextRate})});
     } catch (error) {
       alert(error.message);
       return;
     }
-
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
@@ -311,12 +292,11 @@ export default function App() {
     }
   };
 
-  // Remove customer
+  // Remove customer from current frontend list
   const [removingCustomer, setRemovingCustomer] = useState(null);
 
   const removeCustomer = async (customerId) => {
     if (removingCustomer !== null) return;
-
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -335,11 +315,8 @@ export default function App() {
     }
 
     setRemovingCustomer(customerId);
-
     try {
-      await apiRequest(`/api/customers/${customerId}`, {
-        method: "DELETE",
-      });
+      await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
       alert(error.message || t("Unable to remove this buyer. Please try again."));
       return;
@@ -353,34 +330,12 @@ export default function App() {
       )
     );
 
-    setCalendarAttendance((current) => {
-      const next = { ...current };
-      delete next[customerId];
-      return next;
-    });
-
     if (selectedCustomer?.id === customerId) {
       setSelectedCustomer(null);
       setPage("Home");
       setModule("");
     }
   };
-
-  // Attendance records for a customer
-  const getAttendanceRecords = (customerId) => {
-    const customerAttendance =
-      calendarAttendance[customerId] || {};
-
-    return Object.values(customerAttendance);
-  };
-
-  // Save calendar attendance to localStorage
-  useEffect(() => {
-    localStorage.setItem(
-      "dairyflow_calendarAttendance",
-      JSON.stringify(calendarAttendance)
-    );
-  }, [calendarAttendance]);
 
   // Open customer calendar
   const openCalendar = (customer) => {
@@ -395,42 +350,13 @@ export default function App() {
   };
 
   // Format date
-  const dateKey = (date) => {
+  const dateKey = useCallback((date) => {
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, "0");
     const d = String(date.getDate()).padStart(2, "0");
 
     return `${y}-${m}-${d}`;
-  };
-
-  // Toggle local calendar attendance
-  const togglePresent = (customerId, date) => {
-    const key = dateKey(date);
-
-    setCalendarAttendance((old) => {
-      const next = { ...old };
-      const currentStatus = next[customerId]?.[key];
-
-      next[customerId] = {
-        ...(next[customerId] || {}),
-      };
-
-      // Unmarked -> Present -> Absent -> Unmarked
-      if (!currentStatus) {
-        next[customerId][key] = "Present";
-      } else if (currentStatus === "Present") {
-        next[customerId][key] = "Absent";
-      } else {
-        delete next[customerId][key];
-      }
-
-      if (Object.keys(next[customerId]).length === 0) {
-        delete next[customerId];
-      }
-
-      return next;
-    });
-  };
+  }, []);
 
   // Login states
   const [email, setEmail] = useState("");
@@ -466,14 +392,13 @@ export default function App() {
     );
   }, [dark]);
 
-  // Keep session expiry across refreshes and tabs
+  // Keep the fixed session expiry across refreshes and tabs.
   useEffect(() => {
     let timer;
     let wasSignedIn = !!savedSession();
 
     function syncSession() {
       clearTimeout(timer);
-
       const session = savedSession();
       setLoggedIn(!!session);
 
@@ -488,13 +413,10 @@ export default function App() {
       }
       wasSignedIn = !!session;
     }
-
     syncSession();
-
     window.addEventListener("dairyflow-session", syncSession);
     window.addEventListener("storage", syncSession);
     window.addEventListener("focus", syncSession);
-
     return () => {
       clearTimeout(timer);
       window.removeEventListener("dairyflow-session", syncSession);
@@ -502,11 +424,6 @@ export default function App() {
       window.removeEventListener("focus", syncSession);
     };
   }, []);
-
-  // Save login
-  useEffect(() => {
-    localStorage.setItem("dairyflowLoggedIn", loggedIn);
-  }, [loggedIn]);
 
   // Navigation
   const goHome = () => {
@@ -528,6 +445,7 @@ export default function App() {
 
   // Updated back navigation
   const goBack = () => {
+    if (returnToPreviousScreen()) return;
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
@@ -545,19 +463,16 @@ export default function App() {
     }
   };
 
-  // Logout
   const logout = () => {
     signOut().catch((error) =>
       alert(error.message || t("Signed out locally. Server session revocation failed."))
     );
 
     setLoggedIn(false);
-    setShowLanding(true);
     setPage("Home");
     setSelectedCustomer(null);
     setModule("");
 
-    localStorage.removeItem("dairyflowLoggedIn");
     localStorage.removeItem("dairyflow_currentUser");
   };
 
@@ -664,7 +579,7 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, loggedIn, showLanding]);
+  }, [page, loggedIn]);
 
   if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
 
@@ -708,18 +623,13 @@ export default function App() {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
-
               if (signingIn) return;
-
               setSigningIn(true);
               setLoginError("");
-
               try {
                 await signIn(email.trim(), password);
-
                 setPassword("");
                 setLoggedIn(true);
-                setShowLanding(false);
                 setPage("Home");
               } catch (error) {
                 setLoginError(error.message);
@@ -894,12 +804,14 @@ export default function App() {
             setNewCustomerMilk={setNewCustomerMilk}
             addCustomer={addCustomer}
             removeCustomer={removeCustomer}
+              removingCustomer={removingCustomer}
             bg={bg}
             card={card}
             muted={muted}
           />
         )}
 
+        {/* Updated: AdminAttendance now fetches and saves its own backend records */}
         {page === "AdminAttendance" && (
           <AdminAttendance
             dark={dark}
@@ -925,8 +837,6 @@ export default function App() {
 
         {page === "AdminReports" && (
           <AdminReports
-            calendarAttendance={calendarAttendance}
-            getAttendanceRecords={getAttendanceRecords}
             setPage={setPage}
             customers={customers}
             totalMilk={totalMilk}
@@ -991,7 +901,6 @@ export default function App() {
 
         {page === "CustomerProfile" && selectedCustomer && (
           <CustomerProfile
-            calendarAttendance={calendarAttendance}
             selectedCustomer={selectedCustomer}
             openModule={openModule}
             goBack={goBack}
@@ -1007,9 +916,7 @@ export default function App() {
             selectedCustomer={selectedCustomer}
             calendarMonth={calendarMonth}
             setCalendarMonth={setCalendarMonth}
-            calendarAttendance={calendarAttendance}
             dateKey={dateKey}
-            togglePresent={togglePresent}
             bg={bg}
             card={card}
             muted={muted}
@@ -1019,11 +926,9 @@ export default function App() {
 
         {page === "Module" && selectedCustomer && (
           <ModulePage
-            calendarAttendance={calendarAttendance}
             dark={dark}
             selectedCustomer={selectedCustomer}
             module={module}
-            getAttendanceRecords={getAttendanceRecords}
             goBack={goBack}
             bg={bg}
             card={card}
