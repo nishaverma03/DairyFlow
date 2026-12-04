@@ -10,6 +10,7 @@ from app.database import get_engine
 from app.models import Base
 from app.attendance_automation import attendance_loop, mark_missing_absent
 from app.auth import router as session_router
+from app.password_reset import router as password_router
 from app.report_email import router as report_email_router, monthly_email_loop
 
 
@@ -59,3 +60,5 @@ app.include_router(management_router)
 app.include_router(session_router)
 
 app.include_router(report_email_router)
+
+app.include_router(password_router)

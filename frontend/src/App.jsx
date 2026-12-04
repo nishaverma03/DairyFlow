@@ -1,3 +1,4 @@
+import PasswordRecovery from "./components/PasswordRecovery.jsx";
 import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
 
 import { useState, useEffect, useCallback } from "react";
@@ -23,6 +24,7 @@ import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
 export default function App() {
+  const [recoveringPassword, setRecoveringPassword] = useState(false);
   const [loggedIn, setLoggedIn] = useState(
     !!savedSession()
   );
@@ -426,6 +428,8 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [page, loggedIn]);
 
+  if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+
   // Login screen
   if (!loggedIn) {
     return (
@@ -511,6 +515,7 @@ export default function App() {
               {signingIn ? "Signing in…" : "Sign In"}
             </button>
           </form>
+          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">Forgot password?</button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
             © 2026 DairyFlow

@@ -96,3 +96,29 @@ Explicit provider rejections can retry up to three times during the window.
 Timeouts, uncertain responses, or interrupted sends require checking Brevo
 history before resending. No automatic retry occurs for uncertain outcomes.
 To remove the test button later, remove showEmailTest from AdminReports.
+
+
+### Admin password recovery
+
+On the sign-in screen, choose **Forgot password?** and enter `ADMIN_EMAIL`.
+A single-use, 15-minute reset link is sent through Brevo to that address (not
+`REPORT_ADMIN_EMAIL`). Existing `BREVO_API_KEY` and verified `REPORT_SENDER_EMAIL`
+settings are reused. The trusted reset destination is DairyFlow's Cloudflare URL.
+Never paste the reset URL or token into support messages.
+
+New passwords require 12-128 characters and matching confirmation. A successful
+reset immediately revokes every previous session. New password hashes are stored
+in PostgreSQL, so they survive Railway restarts and deployments. `ADMIN_PASSWORD_HASH`
+remains the initial credential: changing that Railway variable deliberately overrides
+the saved password for emergency recovery and invalidates outstanding reset links.
+The database must be persistent in production; do not use ephemeral SQLite on Railway.
+
+Recovery requests have a database-backed limit of 30 per 15 minutes per connecting
+peer, plus an admin mailbox limit of one email per minute and five per hour. A reverse
+proxy may share a peer address, so these limits can be shared. The application does
+not trust arbitrary forwarded-IP headers. These limits apply to recovery, not login.
+Unknown addresses receive the same response and never receive email. The HTTP response
+does not guarantee delivery; check Brevo's history if mail does not arrive.
+
+Recovery tests (local temporary database, simulated email): from `backend`, install
+`pip install -r requirements-dev.txt`, then run `python -m unittest discover -s tests -v`.

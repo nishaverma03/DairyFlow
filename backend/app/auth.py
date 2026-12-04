@@ -7,7 +7,7 @@ import jwt
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from pwdlib import PasswordHash
-from sqlalchemy import Integer, String, delete
+from sqlalchemy import Integer, String, delete, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.database import get_engine
@@ -36,13 +36,51 @@ def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+class AdminCredential(Base):
+    __tablename__ = "dairy_admin_credentials"
+
+    email: Mapped[str] = mapped_column(String(254), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(512))
+    bootstrap_digest: Mapped[str] = mapped_column(String(64))
+    reset_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reset_expires: Mapped[int] = mapped_column(Integer, default=0)
+    last_sent: Mapped[int] = mapped_column(Integer, default=0)
+    mail_window: Mapped[int] = mapped_column(Integer, default=0)
+    mail_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+def credential(db, email, bootstrap):
+    # Concurrent startup/reset requests must create only one credential record.
+    from sqlalchemy.dialects.postgresql import insert as pg_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+    insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+    db.execute(insert(AdminCredential).values(
+        email=email, password_hash=bootstrap, bootstrap_digest=digest(bootstrap),
+        reset_expires=0, last_sent=0, mail_window=0, mail_count=0,
+    ).on_conflict_do_nothing(index_elements=["email"]))
+    row = db.scalar(select(AdminCredential).where(AdminCredential.email == email).with_for_update())
+    # Updating ADMIN_PASSWORD_HASH remains an emergency recovery mechanism.
+    if not secrets.compare_digest(row.bootstrap_digest, digest(bootstrap)):
+        row.password_hash = bootstrap
+        row.bootstrap_digest = digest(bootstrap)
+        row.reset_digest = None
+        row.reset_expires = 0
+    return row
+
+
 def configuration():
     email = os.getenv("ADMIN_EMAIL", "").strip().lower()
     password_hash = os.getenv("ADMIN_PASSWORD_HASH", "")
     secret = os.getenv("JWT_SECRET", "")
     if not email or not password_hash or len(secret) < 32:
         raise HTTPException(503, "Admin login is not configured. Set ADMIN_EMAIL, ADMIN_PASSWORD_HASH and JWT_SECRET in Railway.")
-    return email, password_hash, secret
+    with Session(get_engine()) as db:
+        row = db.get(AdminCredential, email)
+        if row is None or not secrets.compare_digest(row.bootstrap_digest, digest(password_hash)):
+            row = credential(db, email, password_hash)
+            db.commit()
+        current_hash = row.password_hash
+    return email, current_hash, secret
 
 
 def valid_session(token):
