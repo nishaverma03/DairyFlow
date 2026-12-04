@@ -11,13 +11,15 @@ from unittest.mock import patch
 from pwdlib import PasswordHash
 os.environ.update(ADMIN_EMAIL="admin@example.test", JWT_SECRET="local-test-secret-" * 4,
                   ADMIN_PASSWORD_HASH=PasswordHash.recommended().hash("InitialPassword123!"),
-                  BREVO_API_KEY="test-only", REPORT_SENDER_EMAIL="sender@example.test")
+                  BREVO_API_KEY="test-only", REPORT_SENDER_EMAIL="sender@example.test",
+                  REPORT_ADMIN_EMAIL="reports@example.test")
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from app.main import app
-from app.auth import AdminCredential, digest
+from app.auth import AdminCredential
 from app.database import get_engine
 from app.models import Base
+from app.password_reset import reset_digest
 
 
 class RecoveryTests(unittest.TestCase):
@@ -49,7 +51,7 @@ class RecoveryTests(unittest.TestCase):
         return self.client.post("/api/session", json={"email":"admin@example.test", "password":password})
 
     def request_token(self):
-        response = self.client.post("/api/password/forgot", json={"email":"admin@example.test"})
+        response = self.client.post("/api/password/forgot", json={})
         self.assertEqual(response.status_code, 202)
         return re.search(r"#reset-password=([\w-]+)", self.sent[-1]["textContent"])[1]
 
@@ -59,9 +61,9 @@ class RecoveryTests(unittest.TestCase):
     def test_complete_recovery_revokes_old_sessions_and_survives_restart(self):
         old = self.login().json()["token"]
         token = self.request_token()
-        self.assertEqual(self.sent[0]["to"], [{"email":"admin@example.test"}])
+        self.assertEqual(self.sent[0]["to"], [{"email":"reports@example.test"}])
         with Session(get_engine()) as db:
-            self.assertEqual(db.get(AdminCredential,"admin@example.test").reset_digest, digest(token))
+            self.assertEqual(db.get(AdminCredential,"admin@example.test").reset_digest, reset_digest(token,"reports@example.test"))
         self.assertEqual(self.reset(token).status_code,200)
         self.assertEqual(self.login().status_code,401)
         self.assertEqual(self.client.get("/api/customers",headers={"Authorization":"Bearer " + old}).status_code,401)
@@ -70,14 +72,33 @@ class RecoveryTests(unittest.TestCase):
         get_engine.cache_clear()
         self.assertEqual(self.login("ReplacementPassword456!").status_code,200)
 
-    def test_unknown_email_uniform_response_and_mail_cooldown(self):
-        unknown = self.client.post("/api/password/forgot",json={"email":"unknown@example.test"})
-        self.assertEqual(self.sent,[])
-        token = self.request_token()
-        known = self.client.post("/api/password/forgot",json={"email":"admin@example.test"})
-        self.assertEqual(unknown.json(),known.json())
+    def test_fixed_recipient_cannot_be_overridden_and_mail_cooldown(self):
+        response = self.client.post("/api/password/forgot",json={"email":"attacker@example.test"})
+        self.assertEqual(response.status_code,202)
+        self.assertEqual(self.sent[0]["to"],[{"email":"reports@example.test"}])
+        token=re.search(r"#reset-password=([\w-]+)",self.sent[0]["textContent"])[1]
+        self.client.post("/api/password/forgot")
         self.assertEqual(len(self.sent),1)
+        self.assertNotIn("reports@example.test",response.text)
         self.assertEqual(self.reset(token).status_code,200)
+
+    def test_railway_recipient_change_invalidates_old_links(self):
+        old_token=self.request_token()
+        with Session(get_engine()) as db:
+            row=db.get(AdminCredential,"admin@example.test")
+            row.last_sent=0
+            db.commit()
+        with patch.dict(os.environ,{"REPORT_ADMIN_EMAIL":"new-admin@example.test"}):
+            self.assertEqual(self.reset(old_token).status_code,400)
+            new_token=self.request_token()
+            self.assertEqual(self.sent[-1]["to"],[{"email":"new-admin@example.test"}])
+            self.assertEqual(self.reset(new_token).status_code,200)
+
+    def test_missing_recipient_never_falls_back_to_login_email(self):
+        with patch.dict(os.environ,{"REPORT_ADMIN_EMAIL":""}):
+            self.assertEqual(self.client.post("/api/password/forgot").status_code,202)
+        self.assertEqual(self.sent,[])
+        self.assertEqual(self.login().status_code,200)
 
     def test_expiry_replacement_and_password_validation(self):
         token = self.request_token()
@@ -96,9 +117,9 @@ class RecoveryTests(unittest.TestCase):
 
     def test_recovery_request_limit(self):
         for _ in range(30):
-            self.assertEqual(self.client.post("/api/password/forgot",json={"email":"unknown@example.test"}).status_code,202)
-        self.assertEqual(self.client.post("/api/password/forgot",json={"email":"unknown@example.test"}).status_code,429)
-        self.assertEqual(self.sent,[])
+            self.assertEqual(self.client.post("/api/password/forgot",json={}).status_code,202)
+        self.assertEqual(self.client.post("/api/password/forgot",json={}).status_code,429)
+        self.assertEqual(len(self.sent),1)
 
     def test_emergency_bootstrap_change_invalidates_reset_link_and_sessions(self):
         token = self.request_token()
@@ -112,7 +133,7 @@ class RecoveryTests(unittest.TestCase):
 
     def test_mail_failure_does_not_change_password_or_leak_provider_details(self):
         with patch("app.password_reset.urlopen",side_effect=OSError("private-provider-details")):
-            response=self.client.post("/api/password/forgot",json={"email":"admin@example.test"})
+            response=self.client.post("/api/password/forgot",json={})
         self.assertEqual(response.status_code,202)
         self.assertNotIn("private-provider-details",response.text)
         self.assertEqual(self.login().status_code,200)
