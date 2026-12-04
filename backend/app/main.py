@@ -1,3 +1,4 @@
+
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
@@ -55,10 +56,6 @@ app.add_middleware(
 
 app.include_router(router)
 app.include_router(management_router)
-
-
 app.include_router(session_router)
-
 app.include_router(report_email_router)
-
 app.include_router(password_router)

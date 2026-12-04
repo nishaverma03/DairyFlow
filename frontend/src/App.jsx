@@ -1,11 +1,13 @@
 import PasswordRecovery from "./components/PasswordRecovery.jsx";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
-
-import { useState, useEffect, useCallback } from "react";
 import { localDay } from "./utils/dates.js";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
 import { apiRequest, signOut, signIn, savedSession } from "./api/dairyApi.js";
 
+import LandingPage from "./pages/LandingPage.jsx";
+import { useLanguage } from "./context/LanguageContext.jsx";
+import LanguageToggle from "./components/LanguageToggle.jsx";
 
 import Navbar from "./components/layout/Navbar.jsx";
 import Footer from "./components/layout/Footer.jsx";
@@ -23,10 +25,18 @@ import MenuPage from "./pages/MenuPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
+import FarmManagementPage from "./pages/FarmManagementPage.jsx";
+
 export default function App() {
   const [recoveringPassword, setRecoveringPassword] = useState(false);
+  const { t } = useLanguage();
+
   const [loggedIn, setLoggedIn] = useState(
     !!savedSession()
+  );
+
+  const [showLanding, setShowLanding] = useState(
+    !savedSession() && window.location.hash !== "#/login"
   );
 
   const [dark, setDark] = useState(
@@ -67,7 +77,7 @@ export default function App() {
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerMilk, setNewCustomerMilk] = useState("1");
 
-  // Load customers from backend when App starts
+  // Load customers from backend
   useEffect(() => {
     const loadCustomers = async () => {
       try {
@@ -101,34 +111,73 @@ export default function App() {
     if (loggedIn) loadCustomers();
   }, [loggedIn]);
 
-  const [dailyResult, setDailyResult] = useState(null);
-  const [dailyFailure, setDailyFailure] = useState(null);
-  const dailyScope = JSON.stringify([localDay(), page, customers.map(customer => customer.id)]);
-  const dailySummary = dailyResult?.scope === dailyScope ? dailyResult : null;
-  const dailyError = dailyFailure?.scope === dailyScope ? dailyFailure.message : "";
+  // Daily and monthly summary
+  const [dailySummary, setDailySummary] = useState(null);
+  const [dailyError, setDailyError] = useState("");
+  const [monthlySales, setMonthlySales] = useState(0);
+
   useEffect(() => {
     if (!loggedIn || !["Home", "Administration", "AdminReceivers"].includes(page)) return;
     let active = true;
+
+    setDailySummary(null);
+    setDailyError("");
+    setMonthlySales(0);
+
     const day = localDay();
     const [year, month] = day.split("-");
     Promise.all([
-      page === "AdminReceivers" ? Promise.resolve({deliveries: []}) : apiRequest(`/api/reports/${year}/${Number(month)}`),
+      page === "AdminReceivers"
+        ? Promise.resolve({ deliveries: [] })
+        : apiRequest(`/api/reports/${year}/${Number(month)}`),
       apiRequest(`/api/rates/${day}`),
-    ]).then(([report, rate]) => {
-      if (!active) return;
-      const entries = report.deliveries.filter(row => row.day === day);
-      setDailyResult({
-        scope: dailyScope,
-        milk: entries.filter(r=>r.status==="Present").reduce((sum,r)=>sum+Number(r.milk),0),
-        amount: entries.reduce((sum,r)=>sum+Math.round(Number(r.amount)*100),0)/100,
-        present:entries.filter(r=>r.status==="Present").length,
-        absent:entries.filter(r=>r.status==="Absent").length,
+    ])
+      .then(([report, rate]) => {
+        if (!active) return;
+
+        const deliveries = Array.isArray(report.deliveries)
+          ? report.deliveries
+          : [];
+        const entries = deliveries.filter((row) => row.day === day);
+        const monthPrefix = day.slice(0, 7);
+        const monthlyEntries = deliveries.filter(
+          (row) =>
+            typeof row.day === "string" &&
+            row.day.startsWith(monthPrefix) &&
+            row.status === "Present"
+        );
+
+        setMonthlySales(
+          monthlyEntries.reduce(
+            (sum, row) => sum + Number(row.amount || 0),
+            0
+          )
+        );
+
+        setDailySummary({
+          milk: entries
+            .filter((row) => row.status === "Present")
+            .reduce((sum, row) => sum + Number(row.milk), 0),
+          amount:
+            entries.reduce(
+              (sum, row) => sum + Math.round(Number(row.amount) * 100),
+              0
+            ) / 100,
+          present: entries.filter((row) => row.status === "Present").length,
+          absent: entries.filter((row) => row.status === "Absent").length,
+        });
+
+        setTodayMilkRate(Number(rate.rate));
+        setMilkRateInput(String(rate.rate));
+      })
+      .catch((error) => {
+        if (active) setDailyError(error.message);
       });
-      setTodayMilkRate(Number(rate.rate));
-      setMilkRateInput(String(rate.rate));
-    }).catch(e=>{if(active) setDailyFailure({scope:dailyScope, message:e.message});});
-    return ()=>{active=false;};
-  }, [page, loggedIn, customers, dailyScope]);
+
+    return () => {
+      active = false;
+    };
+  }, [page, loggedIn, customers]);
 
   // Calendar
   const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -159,7 +208,7 @@ export default function App() {
       nextRate < 0 ||
       milkRateInput.trim() === ""
     ) {
-      alert("Please enter a valid non-negative milk price.");
+      alert(t("Please enter a valid non-negative milk price."));
       return;
     }
 
@@ -184,12 +233,12 @@ export default function App() {
     const rate = todayMilkRate;
 
     if (!name || !phone) {
-      alert("Please enter the customer name and phone number.");
+      alert(t("Please enter the customer name and phone number."));
       return;
     }
 
     if (!/^\d{10}$/.test(phone)) {
-      alert("Please enter a valid 10-digit phone number.");
+      alert(t("Please enter a valid 10-digit phone number."));
       return;
     }
 
@@ -198,12 +247,12 @@ export default function App() {
         (customer) => String(customer.phone) === phone
       )
     ) {
-      alert("A customer with this phone number already exists.");
+      alert(t("A customer with this phone number already exists."));
       return;
     }
 
     if (!Number.isFinite(milk) || milk <= 0) {
-      alert("Please enter a valid milk quantity greater than 0.");
+      alert(t("Please enter a valid milk quantity greater than 0."));
       return;
     }
 
@@ -236,10 +285,10 @@ export default function App() {
       setNewCustomerPhone("");
       setNewCustomerMilk("1");
 
-      alert("Customer added successfully!");
+      alert(t("Customer added successfully!"));
     } catch (error) {
       console.error("Failed to add customer:", error);
-      alert(error.message || "Failed to add customer. Please try again.");
+      alert(error.message || t("Failed to add customer. Please try again."));
     }
   };
 
@@ -256,7 +305,10 @@ export default function App() {
 
     if (
       !window.confirm(
-        `Remove ${customer.name} from Milk Receivers?`
+        t("Remove {name} from Milk Receivers?").replace(
+          "{name}",
+          customer.name
+        )
       )
     ) {
       return;
@@ -266,7 +318,7 @@ export default function App() {
     try {
       await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
-      alert(error.message || "Unable to remove this buyer. Please try again.");
+      alert(error.message || t("Unable to remove this buyer. Please try again."));
       return;
     } finally {
       setRemovingCustomer(null);
@@ -343,11 +395,23 @@ export default function App() {
   // Keep the fixed session expiry across refreshes and tabs.
   useEffect(() => {
     let timer;
+    let wasSignedIn = !!savedSession();
+
     function syncSession() {
       clearTimeout(timer);
       const session = savedSession();
       setLoggedIn(!!session);
-      if (session) timer = setTimeout(syncSession, Math.max(0, session.expires_at - Date.now()));
+
+      if (session) {
+        setShowLanding(false);
+        timer = setTimeout(
+          syncSession,
+          Math.max(0, session.expires_at - Date.now())
+        );
+      } else if (wasSignedIn) {
+        setShowLanding(true);
+      }
+      wasSignedIn = !!session;
     }
     syncSession();
     window.addEventListener("dairyflow-session", syncSession);
@@ -379,18 +443,31 @@ export default function App() {
     setPage("Module");
   };
 
+  // Updated back navigation
   const goBack = () => {
     if (returnToPreviousScreen()) return;
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
+    } else if (
+      [
+        "FarmFeed",
+        "FarmMedicine",
+        "FarmStaff",
+        "FarmInventory",
+      ].includes(page)
+    ) {
+      setPage("Administration");
     } else {
       goHome();
     }
   };
 
   const logout = () => {
-    signOut().catch(error => alert(error.message || "Signed out locally. Server session revocation failed."));
+    signOut().catch((error) =>
+      alert(error.message || t("Signed out locally. Server session revocation failed."))
+    );
+
     setLoggedIn(false);
     setPage("Home");
     setSelectedCustomer(null);
@@ -424,17 +501,107 @@ export default function App() {
     ? "bg-gray-800 hover:bg-gray-700 text-white"
     : "bg-green-100 hover:bg-green-200 text-green-800";
 
+  // Browser back-button support
+  const navStarted = useRef(false);
+
+  useEffect(() => {
+    const snapshot = {
+      dfNav: true,
+      screen: !loggedIn ? (showLanding ? "landing" : "login") : "app",
+      page: loggedIn ? page : "Home",
+      customerId: loggedIn ? selectedCustomer?.id ?? null : null,
+      module: loggedIn ? module : "",
+    };
+
+    if (!navStarted.current) {
+      navStarted.current = true;
+      window.history.replaceState(snapshot, "");
+      return;
+    }
+
+    const current = window.history.state;
+
+    const same =
+      current &&
+      current.screen === snapshot.screen &&
+      current.page === snapshot.page &&
+      current.customerId === snapshot.customerId &&
+      current.module === snapshot.module;
+
+    if (!same) window.history.pushState(snapshot, "");
+  }, [loggedIn, showLanding, page, selectedCustomer, module]);
+
+  useEffect(() => {
+    const onPopState = (event) => {
+      const s = event.state;
+      if (!s || !s.dfNav) return;
+
+      if (!loggedIn) {
+        setShowLanding(s.screen !== "login");
+        return;
+      }
+
+      if (s.screen !== "app") {
+        window.history.pushState(
+          {
+            dfNav: true,
+            screen: "app",
+            page,
+            customerId: selectedCustomer?.id ?? null,
+            module,
+          },
+          ""
+        );
+        return;
+      }
+
+      const customer =
+        s.customerId == null
+          ? null
+          : customers.find((c) => c.id === s.customerId) || null;
+
+      if (s.customerId != null && !customer) {
+        setPage("Home");
+        setSelectedCustomer(null);
+        setModule("");
+        return;
+      }
+
+      setSelectedCustomer(customer);
+      setPage(s.page);
+      setModule(s.module);
+    };
+
+    window.addEventListener("popstate", onPopState);
+
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [loggedIn, page, selectedCustomer, module, customers]);
+
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page, loggedIn]);
 
   if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
 
+  // Show Landing Page before Login
+  if (!loggedIn && showLanding) {
+    return (
+      <LandingPage
+        onSignIn={() => {
+          setShowLanding(false);
+          setLoginError("");
+        }}
+      />
+    );
+  }
+
   // Login screen
   if (!loggedIn) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-green-100 via-white to-emerald-200 px-4 py-10">
-        <div className="df-login w-full max-w-md bg-white rounded-3xl shadow-xl p-8 border border-green-100">
+        <div className="df-login relative w-full max-w-md bg-white rounded-3xl shadow-xl p-8 border border-green-100">
+          <LanguageToggle className="absolute top-4 right-4" />
+
           <div className="text-center mb-8">
             <div className="w-16 h-16 mx-auto bg-green-600 text-white rounded-2xl flex items-center justify-center text-3xl mb-4">
               🥛
@@ -444,8 +611,12 @@ export default function App() {
               DairyFlow
             </h1>
 
+            <p className="text-sm text-gray-400 mt-1">
+              by Raj Enterprise
+            </p>
+
             <p className="text-gray-500 mt-2">
-              Smart dairy management made simple.
+              {t("Smart dairy management made simple.")}
             </p>
           </div>
 
@@ -468,7 +639,7 @@ export default function App() {
             }}
           >
             <label className="block font-semibold text-gray-700 mb-2">
-              Email
+              {t("Email")}
             </label>
 
             <input
@@ -477,12 +648,12 @@ export default function App() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Enter your email"
+              placeholder={t("Enter your email")}
               className="w-full border border-gray-300 rounded-xl px-4 py-3 mb-5 outline-none focus:ring-2 focus:ring-green-400 text-gray-800"
             />
 
             <label className="block font-semibold text-gray-700 mb-2">
-              Password
+              {t("Password")}
             </label>
 
             <div className="relative">
@@ -492,7 +663,7 @@ export default function App() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
+                placeholder={t("Enter your password")}
                 className="w-full border border-gray-300 rounded-xl px-4 py-3 pr-14 outline-none focus:ring-2 focus:ring-green-400 text-gray-800"
               />
 
@@ -505,20 +676,29 @@ export default function App() {
               </button>
             </div>
 
-            {loginError && <p role="alert" className="mt-4 text-red-700">{loginError}</p>}
-            <p className="mt-4 text-sm text-gray-500">Your session lasts 60 minutes.</p>
+            {loginError && (
+              <p role="alert" className="mt-4 text-red-700">
+                {loginError}
+              </p>
+            )}
+
+            <p className="mt-4 text-sm text-gray-500">
+              {t("Your session lasts 60 minutes.")}
+            </p>
+
             <button
               disabled={signingIn}
               type="submit"
               className="w-full mt-7 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-semibold transition"
             >
-              {signingIn ? "Signing in…" : "Sign In"}
+              {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
-          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">Forgot password?</button>
+          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">{t("Forgot password?")}</button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
-            © 2026 DairyFlow
+            © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
+            {t("All rights reserved.")}
           </p>
         </div>
       </div>
@@ -540,8 +720,18 @@ export default function App() {
       />
 
       <main key={page} className="df-screen w-full min-w-0 flex-1">
-        {dailyError && <p role="alert" className="px-4 py-3">Unable to load saved daily totals: {dailyError}</p>}
-        {!dailySummary && !dailyError && <p role="status" className="px-4 py-3">Loading saved daily totals…</p>}
+        {dailyError && (
+          <p role="alert" className="px-4 py-3">
+            {t("Unable to load saved daily totals:")} {dailyError}
+          </p>
+        )}
+
+        {!dailySummary && !dailyError && (
+          <p role="status" className="px-4 py-3">
+            {t("Loading saved daily totals…")}
+          </p>
+        )}
+
         {page === "Home" && (
           <Home
             dark={dark}
@@ -576,6 +766,24 @@ export default function App() {
             totalAmount={totalAmount}
             totalPresent={totalPresent}
             totalAbsent={totalAbsent}
+            monthlySales={monthlySales}
+            monthKey={localDay().slice(0, 7)}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {[
+          "FarmFeed",
+          "FarmMedicine",
+          "FarmStaff",
+          "FarmInventory",
+        ].includes(page) && (
+          <FarmManagementPage
+            page={page}
+            setPage={setPage}
+            dark={dark}
             bg={bg}
             card={card}
             muted={muted}

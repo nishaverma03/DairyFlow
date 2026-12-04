@@ -11,7 +11,7 @@ const Footer = () => (
       </p>
 
       <p className="text-green-100 text-sm mt-6">
-        Made by <span className="font-semibold text-white">Amitash, Abhishek and Nisha</span>.
+        Developed by <span className="font-semibold text-white">Amitash, Abhishek and Nisha</span>.
       </p>
 
       <p className="text-green-300 text-xs sm:text-sm mt-3">
