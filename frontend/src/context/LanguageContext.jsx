@@ -267,9 +267,9 @@ const translations = {
 
     // ---------- Footer ----------
     "A simpler way to manage your dairy business. DairyFlow brings customer details, daily milk records, milk prices and payments together, helping keep everyday work clear and organised.": "अपने डेयरी कारोबार को संभालने का एक आसान तरीका। DairyFlow ग्राहकों की जानकारी, दैनिक दूध रिकॉर्ड, दूध की कीमतें और भुगतान एक साथ लाता है, ताकि रोज़ का काम साफ़ और व्यवस्थित रहे।",
-    "Made by": "निर्माता:",
+    "Developed by": "निर्माता:",
     "Amitash, Abhishek and Nisha": "अमिताश, अभिषेक और निशा",
-    "Made by Amitash, Abhishek and Nisha.": "निर्माता: अमिताश, अभिषेक और निशा।",
+    "Developed by Amitash, Abhishek and Nisha.": "निर्माता: अमिताश, अभिषेक और निशा।",
     "DairyFlow. All rights reserved.": "DairyFlow. सर्वाधिकार सुरक्षित।",
     "DairyFlow by Raj Enterprise. All rights reserved.": "DairyFlow by Raj Enterprise. सर्वाधिकार सुरक्षित।",
     "Open attendance calendar for {name}": "{name} का उपस्थिति कैलेंडर खोलें",
