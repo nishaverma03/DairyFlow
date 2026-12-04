@@ -1,3 +1,4 @@
+import PasswordRecovery from "./components/PasswordRecovery.jsx";
 import { useState, useEffect, useRef } from "react";
 import { localDay } from "./components/FinancialReport.jsx";
 import { TODAY_MILK_RATE } from "./data/dairy.js";
@@ -26,6 +27,7 @@ import ContactPage from "./pages/ContactPage.jsx";
 import FarmManagementPage from "./pages/FarmManagementPage.jsx";
 
 export default function App() {
+  const [recoveringPassword, setRecoveringPassword] = useState(false);
   const { t } = useLanguage();
 
   const [loggedIn, setLoggedIn] = useState(
@@ -33,7 +35,7 @@ export default function App() {
   );
 
   const [showLanding, setShowLanding] = useState(
-    !savedSession()
+    !savedSession() && window.location.hash !== "#/login"
   );
 
   const [dark, setDark] = useState(
@@ -467,6 +469,7 @@ export default function App() {
   // Keep session expiry across refreshes and tabs
   useEffect(() => {
     let timer;
+    let wasSignedIn = !!savedSession();
 
     function syncSession() {
       clearTimeout(timer);
@@ -480,9 +483,10 @@ export default function App() {
           syncSession,
           Math.max(0, session.expires_at - Date.now())
         );
-      } else {
+      } else if (wasSignedIn) {
         setShowLanding(true);
       }
+      wasSignedIn = !!session;
     }
 
     syncSession();
@@ -662,6 +666,8 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [page, loggedIn, showLanding]);
 
+  if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+
   // Show Landing Page before Login
   if (!loggedIn && showLanding) {
     return (
@@ -778,6 +784,7 @@ export default function App() {
               {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
+          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">{t("Forgot password?")}</button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
             © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}

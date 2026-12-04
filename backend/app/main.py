@@ -8,6 +8,7 @@ from app.api.routes import router
 from app.database import get_engine
 from app.models import Base
 from app.auth import router as session_router
+from app.password_reset import router as password_router
 
 
 @asynccontextmanager
@@ -45,3 +46,5 @@ app.include_router(management_router)
 
 
 app.include_router(session_router)
+
+app.include_router(password_router)

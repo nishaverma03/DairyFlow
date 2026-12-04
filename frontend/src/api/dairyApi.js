@@ -104,3 +104,15 @@ export async function apiRequest(endpoint, options = {}) {
 
   return response.status === 204 ? null : response.json();
 }
+
+export async function passwordRequest(action, body) {
+  const response = await fetch(API_BASE_URL + "/api/password/" + action, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Unable to process this request. Please try again.");
+  if (action === "reset") clearSession();
+  return data;
+}
