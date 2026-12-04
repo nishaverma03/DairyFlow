@@ -19,20 +19,12 @@ const farmSections = [
     hindiDescription: "दवाइयों और टीकाकरण का खर्च देखें।",
   },
   {
-    page: "FarmHealth",
-    icon: "🐄",
-    title: "Livestock Health",
-    hindi: "पशुओं का स्वास्थ्य",
-    description: "Maintain livestock health and treatment records.",
-    hindiDescription: "पशुओं के स्वास्थ्य और इलाज का रिकॉर्ड रखें।",
-  },
-  {
     page: "FarmStaff",
     icon: "👨‍🌾",
     title: "Staff Management",
     hindi: "कर्मचारी प्रबंधन",
-    description: "Manage staff, salaries and monthly profit & loss.",
-    hindiDescription: "कर्मचारियों, वेतन और मासिक लाभ-हानि का प्रबंधन करें।",
+    description: "Manage staff members and monthly salaries.",
+    hindiDescription: "कर्मचारियों और मासिक वेतन का प्रबंधन करें।",
   },
   {
     page: "FarmInventory",
@@ -77,29 +69,55 @@ export default function AdministrationPage({
         )}
       </p>
 
+      {/* Dashboard Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-8">
         {[
-          [tr("Total Receivers", "कुल ग्राहक"), customers.length, "text-blue-500"],
-          [tr("Today's Milk", "आज का दूध"), `${Number(totalMilk || 0).toFixed(1)} L`, "text-green-500"],
-          [tr("Today's Estimated Sales", "आज की अनुमानित बिक्री"), money(totalAmount), "text-orange-500"],
-          [tr("Attendance Entries", "उपस्थिति रिकॉर्ड"), totalPresent + totalAbsent, "text-purple-500"],
+          [
+            tr("Total Receivers", "कुल ग्राहक"),
+            customers.length,
+            "text-blue-500",
+          ],
+          [
+            tr("Today's Milk", "आज का दूध"),
+            `${Number(totalMilk || 0).toFixed(1)} L`,
+            "text-green-500",
+          ],
+          [
+            tr("Today's Estimated Sales", "आज की अनुमानित बिक्री"),
+            money(totalAmount),
+            "text-orange-500",
+          ],
+          [
+            tr("Attendance Entries", "उपस्थिति रिकॉर्ड"),
+            totalPresent + totalAbsent,
+            "text-purple-500",
+          ],
         ].map(([label, value, color]) => (
-          <div key={label} className={`rounded-2xl border shadow-sm p-6 ${card}`}>
+          <div
+            key={label}
+            className={`rounded-2xl border shadow-sm p-6 ${card}`}
+          >
             <p className={muted}>{label}</p>
-            <h2 className={`text-3xl font-bold mt-2 ${color}`}>{value}</h2>
+            <h2 className={`text-3xl font-bold mt-2 ${color}`}>
+              {value}
+            </h2>
           </div>
         ))}
       </div>
 
+      {/* Farm Operations */}
       <section className="mt-12">
         <h2 className="text-2xl md:text-3xl font-bold">
-          {tr("Farm Operations & Management", "फार्म संचालन और प्रबंधन")}
+          {tr(
+            "Farm Operations & Management",
+            "फार्म संचालन और प्रबंधन"
+          )}
         </h2>
 
         <p className={`mt-2 mb-6 ${muted}`}>
           {tr(
-            "Manage livestock, resources, staff and everyday farm activities.",
-            "पशुओं, संसाधनों, कर्मचारियों और रोज़मर्रा के फार्म कार्यों का प्रबंधन करें।"
+            "Manage resources, staff and everyday farm activities.",
+            "संसाधनों, कर्मचारियों और रोज़मर्रा के फार्म कार्यों का प्रबंधन करें।"
           )}
         </p>
 
@@ -131,32 +149,85 @@ export default function AdministrationPage({
         </div>
       </section>
 
+      {/* Administrative Sections */}
       <h2 className="text-2xl font-bold mt-12 mb-5">
         {tr("Administrative Sections", "प्रशासनिक अनुभाग")}
       </h2>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {[
-          ["AdminReceivers", "👥", "Receiver Management", "ग्राहक प्रबंधन", "View receiver details and contact information.", "ग्राहकों की जानकारी और संपर्क विवरण देखें।", "Open Management →", "प्रबंधन खोलें →"],
-          ["AdminAttendance", "📅", "Attendance Management", "उपस्थिति प्रबंधन", "Review Present and Absent records.", "उपस्थित और अनुपस्थित रिकॉर्ड देखें।", "View Attendance →", "उपस्थिति देखें →"],
-          ["AdminPayments", "💰", "Payment Management", "भुगतान प्रबंधन", "Review estimated milk payments.", "दूध के अनुमानित भुगतान देखें।", "View Payments →", "भुगतान देखें →"],
-          ["AdminReports", "📊", "Reports", "रिपोर्ट", "View dairy summary and overall records.", "डेयरी का सारांश और सभी रिकॉर्ड देखें।", "View Reports →", "रिपोर्ट देखें →"],
-        ].map(([page, icon, title, hindi, description, hindiDescription, action, hindiAction]) => (
-          <button
-            key={page}
-            onClick={() => setPage(page)}
-            className={`text-left rounded-2xl p-6 border shadow-sm hover:shadow-lg transition ${card}`}
-          >
-            <div className="text-4xl mb-4">{icon}</div>
-            <h3 className="text-xl font-bold">{tr(title, hindi)}</h3>
-            <p className={`mt-2 ${muted}`}>
-              {tr(description, hindiDescription)}
-            </p>
-            <p className="text-green-500 font-semibold mt-4">
-              {tr(action, hindiAction)}
-            </p>
-          </button>
-        ))}
+          [
+            "AdminReceivers",
+            "👥",
+            "Receiver Management",
+            "ग्राहक प्रबंधन",
+            "View receiver details and contact information.",
+            "ग्राहकों की जानकारी और संपर्क विवरण देखें।",
+            "Open Management →",
+            "प्रबंधन खोलें →",
+          ],
+          [
+            "AdminAttendance",
+            "📅",
+            "Attendance Management",
+            "उपस्थिति प्रबंधन",
+            "Review Present and Absent records.",
+            "उपस्थित और अनुपस्थित रिकॉर्ड देखें।",
+            "View Attendance →",
+            "उपस्थिति देखें →",
+          ],
+          [
+            "AdminPayments",
+            "💰",
+            "Payment Management",
+            "भुगतान प्रबंधन",
+            "Review estimated milk payments.",
+            "दूध के अनुमानित भुगतान देखें।",
+            "View Payments →",
+            "भुगतान देखें →",
+          ],
+          [
+            "AdminReports",
+            "📊",
+            "Reports",
+            "रिपोर्ट",
+            "View dairy summary and overall records.",
+            "डेयरी का सारांश और सभी रिकॉर्ड देखें।",
+            "View Reports →",
+            "रिपोर्ट देखें →",
+          ],
+        ].map(
+          ([
+            page,
+            icon,
+            title,
+            hindi,
+            description,
+            hindiDescription,
+            action,
+            hindiAction,
+          ]) => (
+            <button
+              key={page}
+              onClick={() => setPage(page)}
+              className={`text-left rounded-2xl p-6 border shadow-sm hover:shadow-lg transition ${card}`}
+            >
+              <div className="text-4xl mb-4">{icon}</div>
+
+              <h3 className="text-xl font-bold">
+                {tr(title, hindi)}
+              </h3>
+
+              <p className={`mt-2 ${muted}`}>
+                {tr(description, hindiDescription)}
+              </p>
+
+              <p className="text-green-500 font-semibold mt-4">
+                {tr(action, hindiAction)}
+              </p>
+            </button>
+          )
+        )}
       </div>
     </div>
   );

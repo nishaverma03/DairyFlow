@@ -531,7 +531,6 @@ export default function App() {
       [
         "FarmFeed",
         "FarmMedicine",
-        "FarmHealth",
         "FarmStaff",
         "FarmInventory",
       ].includes(page)
@@ -861,7 +860,6 @@ export default function App() {
         {[
           "FarmFeed",
           "FarmMedicine",
-          "FarmHealth",
           "FarmStaff",
           "FarmInventory",
         ].includes(page) && (
