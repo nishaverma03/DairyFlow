@@ -87,7 +87,6 @@ export default function Navbar({
 
           <span>
             <span style={brandName}>DairyFlow</span>
-            <span style={brandBy}>by Raj Enterprise</span>
           </span>
         </button>
 

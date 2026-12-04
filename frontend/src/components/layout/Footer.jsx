@@ -15,7 +15,7 @@ const Footer = () => (
       </p>
 
       <p className="text-green-300 text-xs sm:text-sm mt-3">
-        © 2026 DairyFlow. All rights reserved.
+        © 2026 DairyFlow, All rights reserved.
       </p>
     </div>
   </footer>
