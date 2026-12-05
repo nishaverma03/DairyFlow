@@ -41,3 +41,33 @@ class AutomaticAttendanceCursor(Base):
 
     customer_id: Mapped[int] = mapped_column(ForeignKey(Customer.id), primary_key=True)
     next_day: Mapped[date] = mapped_column(Date)
+
+
+
+
+
+class Expense(Base):
+    __tablename__ = "dairy_expenses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    category: Mapped[str] = mapped_column(String(50))
+
+    description: Mapped[str] = mapped_column(String(250))
+
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
+
+    # Date on which the expense was incurred
+    expense_date: Mapped[date] = mapped_column(Date)
+
+    # Paid or Unpaid
+    payment_status: Mapped[str] = mapped_column(
+        String(10),
+        default="Paid"
+    )
+
+    # Actual date of payment; empty for unpaid expenses
+    paid_date: Mapped[date | None] = mapped_column(
+        Date,
+        nullable=True
+    )
