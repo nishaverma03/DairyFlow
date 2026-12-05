@@ -1,3 +1,4 @@
+import StaffManagement from "./pages/StaffManagement.jsx";
 import AdminExpenses from "./pages/AdminExpenses.jsx";
 import PasswordRecovery from "./components/PasswordRecovery.jsx";
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -801,7 +802,6 @@ export default function App() {
         {[
           "FarmFeed",
           "FarmMedicine",
-          "FarmStaff",
           "FarmInventory",
         ].includes(page) && (
           <FarmManagementPage
@@ -813,6 +813,8 @@ export default function App() {
             muted={muted}
           />
         )}
+
+        {page === "FarmStaff" && <StaffManagement setPage={setPage} bg={bg} card={card} dark={dark} />}
 
         {page === "AdminReceivers" && (
           <AdminReceivers

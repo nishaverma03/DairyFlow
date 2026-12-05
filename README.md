@@ -95,7 +95,7 @@ Configure BREVO_API_KEY, REPORT_SENDER_EMAIL (verified in Brevo), and REPORT_ADM
 
 The running backend checks every 30 seconds and sends the current month's Excel report on the final calendar date at 23:55 Asia/Kolkata time.
 
-Keep the backend running during this window.
+Keep the backend running for timely delivery. If it is down during the window, the persisted scheduler catches up after restart.
 
 The report uses the same saved deliveries and rounded amounts as the website.
 
@@ -154,3 +154,23 @@ The browser cannot select the recipient and the public response does not reveal 
 The HTTP response does not guarantee delivery; check Brevo's history if mail does not arrive.
 
 Recovery tests (local temporary database, simulated email): from `backend`, install `pip install -r requirements-dev.txt`, then run `python -m unittest discover -s tests -v`.
+
+### Persistent staff ledger and monthly schedule recovery
+
+Staff endpoints require the same valid admin session as expense APIs. New staff,
+monthly-salary and payment tables are created during application startup. No existing
+staff browser records are deleted. Import is explicit, transactional and repeat-safe
+by original record IDs; review existing manually recorded salary expenses first.
+Payments and linked Staff Management expenses commit together. Archive profiles to
+retain history; archived profiles can be restored. Monthly salary snapshots do not
+change when the default salary is edited. Concurrent payment requests cannot exceed
+the saved monthly salary. Generic expense edits/deletes reject linked payroll entries.
+
+The monthly scheduler persists its next period. First activation begins with the
+current month (no automatic historical batch). It sends at 23:55 IST on the last day,
+and catches up after downtime using the same dispatch key. Explicit provider rejection
+gets up to three attempts spaced 15 minutes apart. Uncertain delivery is not resent
+automatically. Such sends and exhausted failures remain visible for admin review while
+future months can continue. Check scheduled status from Admin > Reports. Do not use
+app sleeping when timely delivery is required. No real date/time changes are needed
+for the scheduler tests; they run with simulated dates and a simulated provider.
