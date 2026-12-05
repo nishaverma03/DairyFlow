@@ -187,6 +187,12 @@ export default function AdministrationPage({
             "भुगतान देखें →",
           ],
           [
+            "AdminExpenses", "🧾", "Expense Management", "खर्च प्रबंधन",
+            "Save dairy expenses and include them in monthly reports.",
+            "डेयरी के खर्च सेव करें और मासिक रिपोर्ट में शामिल करें।",
+            "Manage Expenses →", "खर्च प्रबंधन →",
+          ],
+          [
             "AdminReports",
             "📊",
             "Reports",
