@@ -79,12 +79,25 @@ also saves its paid date.
 Excel download now contains Monthly Summary, Deliveries, Expenses and Expense
 Categories. Individual buyer exports continue to include only that buyer's deliveries.
 
-Detailed farm records, staff profiles and salary payment history in the older farm
-screens still use device storage. Existing local records are preserved and are **not**
-automatically imported or counted again. Record reportable costs in Expense Management;
-full staff profile/history synchronization requires corresponding backend APIs.
+Detailed feed, medicine and inventory records still use device storage; record their
+reportable costs in Expense Management. Staff Management now uses the authenticated
+staff database APIs for profiles, monthly salary snapshots and payment history.
+Archiving staff preserves their history. Each salary payment creates/updates/deletes
+its linked expense atomically; use Staff Management to edit linked salary expenses.
+Salary expenses are reported on the actual payment date, including arrears.
+
+Existing device staff records are preserved. Staff Management offers a downloadable
+backup and an explicit import action. Repeating the import uses original IDs, preserves
+cloud edits and does not duplicate those payments. Imported payments also enter expense
+reports: review manually entered salary expenses first to avoid double-counting.
 
 The report-email button uses the selected month and existing authenticated API.
 A pending test-email request ID is retained across navigation/refresh in the current
 tab so a lost response can be retried without creating another send. Brevo acceptance
 is shown separately from inbox delivery; real delivery must be checked in the mailbox.
+
+
+The email panel can check test-delivery events and the scheduled report status using
+Brevo's server-side transactional API; no provider keys are sent to the browser.
+A delivered event means the recipient mail server accepted the email, not proof it
+is in the Inbox. Live mailbox/attachment verification remains a separate check.

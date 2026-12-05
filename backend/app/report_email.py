@@ -8,16 +8,17 @@ from datetime import datetime
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from pydantic import BaseModel, Field
-from sqlalchemy import Integer, String, update
+from sqlalchemy import Integer, String, update, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from app.api.management import monthly_report, require_manager
+from app.api.management import monthly_report, require_manager, Year, Month
 from app.attendance_automation import IST, insert_for
 from app.database import get_engine
 from app.email_template import report_html
@@ -507,6 +508,8 @@ def send_monthly_report(year, month, key, test=False):
         with urlopen(request, timeout=30) as response:
             result = json.load(response)
 
+        if not isinstance(result, dict):
+            raise ValueError("Invalid Brevo response")
         message_id = result.get("messageId")
 
         if not message_id:
@@ -557,48 +560,121 @@ def send_test_report(body: TestReportInput):
     )
 
 
+class ReportSchedule(Base):
+    __tablename__ = "dairy_monthly_email_schedule"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    next_month: Mapped[str] = mapped_column(String(7))
+    retry_after: Mapped[int] = mapped_column(Integer, default=0)
+
+
+def next_period(period):
+    year, month = map(int, period.split("-"))
+    return f"{year + (month == 12):04d}-{month % 12 + 1:02d}"
+
+
+def period_due(period):
+    year, month = map(int, period.split("-"))
+    return datetime(year, month, monthrange(year, month)[1], 23, 55, tzinfo=IST)
+
+
 def scheduled_report_month(now):
+    """Latest eligible period, including catch-up after month-end downtime."""
     local = now.astimezone(IST)
-
-    if (
-        local.day == monthrange(local.year, local.month)[1]
-        and (local.hour, local.minute) >= (23, 55)
-    ):
+    current = f"{local.year:04d}-{local.month:02d}"
+    if local >= period_due(current):
         return local.year, local.month
+    return (local.year - 1, 12) if local.month == 1 else (local.year, local.month - 1)
 
-    return None
+
+def send_due_reports(now=None):
+    now = (now or datetime.now(IST)).astimezone(IST)
+    current = f"{now.year:04d}-{now.month:02d}"
+    timestamp = int(now.timestamp())
+    # First activation starts with this month, never a surprise historical batch.
+    with Session(get_engine()) as db:
+        db.execute(insert_for(db, ReportSchedule).values(id="monthly", next_month=current, retry_after=0).on_conflict_do_nothing(index_elements=["id"]))
+        db.commit()
+    for _ in range(3):
+        with Session(get_engine()) as db:
+            schedule = db.get(ReportSchedule, "monthly")
+            period = schedule.next_month
+            if now < period_due(period) or timestamp < schedule.retry_after:
+                return
+        year, month = map(int, period.split("-"))
+        key = "scheduled:" + period
+        try:
+            send_monthly_report(year, month, key)
+        except HTTPException:
+            # The persisted dispatch distinguishes a rejection from uncertain delivery.
+            pass
+        with Session(get_engine()) as db:
+            dispatch = db.get(ReportDispatch, key)
+            if dispatch is None or dispatch.status == "sending":
+                return
+            terminal = dispatch.status in {"sent", "unknown"} or dispatch.status == "failed" and dispatch.attempts >= 3
+            db.execute(update(ReportSchedule).where(ReportSchedule.id == "monthly", ReportSchedule.next_month == period).values(
+                next_month=next_period(period) if terminal else period,
+                retry_after=0 if terminal else timestamp + 900,
+            ))
+            db.commit()
+            if dispatch.status != "sent":
+                log.warning("Scheduled report %s needs delivery/configuration review", period)
+            if not terminal:
+                return
+
+
+@router.get("/status/{year}/{month}")
+def report_status(year: Year, month: Month, request_id: UUID | None = None):
+    period = f"{year:04d}-{month:02d}"
+    key = f"test:{request_id}" if request_id else "scheduled:" + period
+    with Session(get_engine()) as db:
+        saved = db.get(ReportDispatch, key)
+        schedule = db.get(ReportSchedule, "monthly")
+        result = {
+            "month": period, "send_status": saved.status if saved else "not_sent",
+            "provider_status": "not_checked", "events": [],
+            "scheduled_at": period_due(period).isoformat(),
+            "next_scheduled_month": schedule.next_month if schedule else None,
+        }
+        message_id = saved.message_id if saved else None
+    if not message_id:
+        return result
+    api_key = os.getenv("BREVO_API_KEY", "").strip()
+    if not api_key:
+        result["provider_status"] = "unavailable"
+        return result
+    query = urlencode({"messageId": message_id, "limit": 50, "sort": "desc"})
+    request = Request("https://api.brevo.com/v3/smtp/statistics/events?" + query,
+                      headers={"api-key": api_key, "Accept": "application/json"})
+    try:
+        with urlopen(request, timeout=10) as response:
+            data = json.load(response)
+            if not isinstance(data, dict):
+                raise ValueError("Invalid events response")
+            events = data.get("events", [])
+        if not isinstance(events, list):
+            raise ValueError("Invalid events response")
+        matching = [event for event in events if isinstance(event, dict) and event.get("messageId") == message_id]
+        result["events"] = [{"event": event.get("event"), "date": event.get("date"), "reason": str(event.get("reason", ""))[:250]} for event in matching]
+        types = {str(event.get("event", "")).lower().replace("_", "") for event in matching}
+        if types & {"hardbounce", "blocked", "invalid", "error"}:
+            result["provider_status"] = "failed"
+        elif types & {"delivered", "opened", "uniqueopened", "clicks"}:
+            result["provider_status"] = "delivered"
+        elif types & {"deferred", "softbounce"}:
+            result["provider_status"] = "deferred"
+        else:
+            result["provider_status"] = "pending"
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+        result["provider_status"] = "unavailable"
+    return result
 
 
 async def monthly_email_loop():
     while True:
-
         try:
-            due = scheduled_report_month(datetime.now(IST))
-
-            if due and all(
-                os.getenv(name, "").strip()
-                for name in [
-                    "BREVO_API_KEY",
-                    "REPORT_SENDER_EMAIL",
-                    "REPORT_ADMIN_EMAIL",
-                ]
-            ):
-                year, month = due
-
-                await asyncio.to_thread(
-                    send_monthly_report,
-                    year,
-                    month,
-                    f"scheduled:{year:04d}-{month:02d}",
-                )
-
-        except HTTPException as error:
-            log.warning(
-                "Monthly report email: %s",
-                error.detail,
-            )
-
+            if all(os.getenv(name, "").strip() for name in ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]):
+                await asyncio.to_thread(send_due_reports)
         except Exception:
-            log.exception("Monthly report email failed")
-
+            log.warning("Monthly report scheduler failed; it will retry without creating a new dispatch key")
         await asyncio.sleep(30)

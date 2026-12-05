@@ -77,11 +77,11 @@ export default function AdminExpenses({ setPage, bg, card, dark }) {
       <h2 className="text-xl font-bold mb-5">{editingId ? "Edit expense" : "Add expense"}</h2>
       <fieldset disabled={busy || !records}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <label>Expense category<select aria-label="Expense category" className={input} value={form.category} onChange={e => field("category", e.target.value)}>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
+          <label>Expense category<select aria-label="Expense category" className={input} value={form.category} onChange={e => field("category", e.target.value)}>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
           <label>Description<input className={input} required maxLength={250} value={form.description} onChange={e => field("description", e.target.value)} placeholder="For example, cattle feed purchase" /></label>
           <label>Amount (INR)<input className={input} type="number" min="0.01" max="9999999999.99" step="0.01" required value={form.amount} onChange={e => field("amount", e.target.value)} /></label>
           <label>Expense date<input className={input} type="date" required value={form.expense_date} onChange={e => field("expense_date", e.target.value)} /></label>
-          <label>Payment status<select aria-label="Payment status" className={input} value={form.payment_status} onChange={e => field("payment_status", e.target.value)}><option>Paid</option><option>Unpaid</option></select></label>
+          <label>Payment status<select aria-label="Payment status" className={input} value={form.payment_status} onChange={e => field("payment_status", e.target.value)}><option value="Paid">Paid</option><option value="Unpaid">Unpaid</option></select></label>
           {form.payment_status === "Paid" && <label>Paid date<input className={input} type="date" required value={form.paid_date} onChange={e => field("paid_date", e.target.value)} /></label>}
         </div>
         <div className="flex flex-wrap gap-4 mt-6">
@@ -94,7 +94,7 @@ export default function AdminExpenses({ setPage, bg, card, dark }) {
       <h2 className="text-xl font-bold mb-4">Saved expenses</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
         <label>Expense month<input className={input} type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
-        <label>Filter category<select aria-label="Filter category" className={input} value={category} onChange={e => setCategory(e.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item}>{item}</option>)}</select></label>
+        <label>Filter category<select aria-label="Filter category" className={input} value={category} onChange={e => setCategory(e.target.value)}><option value="">All categories</option>{categories.map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       </div>
       <p className="font-semibold mb-4">Total expenses: {money(total)} <span className="font-normal text-sm">(includes paid and unpaid expenses)</span></p>
       {!records ? error ? <p>Saved expenses could not be loaded.</p> : <p role="status">Loading saved expenses…</p> : !visible.length ? <p>No expenses for this selection.</p> : <div className="overflow-x-auto"><table className="w-full text-left">

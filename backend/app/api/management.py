@@ -21,6 +21,8 @@ from app.models import (Attendance, Customer, MilkRate, AutomaticAttendanceCurso
 from app.attendance_automation import business_today
 from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput,)
 
+from app.staff_models import StaffPayment
+
 bearer = HTTPBearer(auto_error=False)
 
 
@@ -470,6 +472,8 @@ def update_expense(expense_id: int, body: ExpenseInput, db: DB):
     if not expense:
         raise HTTPException(404, "Expense not found")
 
+    if db.scalar(select(StaffPayment.id).where(StaffPayment.expense_id == expense_id)):
+        raise HTTPException(409, "Edit this salary payment from Staff Management to keep its history consistent.")
     for field, value in prepare_expense_data(body).items():
         setattr(expense, field, value)
 
@@ -486,6 +490,8 @@ def delete_expense(expense_id: int, db: DB):
     if not expense:
         raise HTTPException(404, "Expense not found")
 
+    if db.scalar(select(StaffPayment.id).where(StaffPayment.expense_id == expense_id)):
+        raise HTTPException(409, "Delete this salary payment from Staff Management to keep its history consistent.")
     db.delete(expense)
     db.commit()
 

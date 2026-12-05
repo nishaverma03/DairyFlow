@@ -29,6 +29,9 @@ function forgetId(month) {
 
 export default function TestReportEmail({ month }) {
   const [sending, setSending] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [delivery, setDelivery] = useState(null);
+  const [lastId, setLastId] = useState(() => { try { return sessionStorage.getItem(`dairyflow_last_report_email:${month}`) || pendingId(month); } catch { return pendingId(month); } });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [restored] = useState(() => !!pendingId(month));
@@ -61,6 +64,8 @@ export default function TestReportEmail({ month }) {
     try {
       if (!requestId.current) requestId.current = crypto.randomUUID();
       rememberId(month, requestId.current);
+      setLastId(requestId.current);
+      try { sessionStorage.setItem(`dairyflow_last_report_email:${month}`, requestId.current); } catch { /* Optional storage. */ }
       controller.current = new AbortController();
       timeout = setTimeout(() => {
         timedOut = true;
@@ -95,6 +100,19 @@ export default function TestReportEmail({ month }) {
     }
   }
 
+  async function checkDelivery(scheduled = false) {
+    if (checking || !validMonth(month)) return;
+    setChecking(true); setError("");
+    const [year, number] = month.split("-");
+    try {
+      const suffix = !scheduled && lastId ? `?request_id=${encodeURIComponent(lastId)}` : "";
+      const result = await apiRequest(`/api/report-email/status/${year}/${Number(number)}${suffix}`, { cache: "no-store" });
+      if (result?.month !== month || !Array.isArray(result.events)) throw new Error("The server did not return valid delivery details.");
+      if (mounted.current) setDelivery({ ...result, scheduled });
+    } catch (failure) { if (mounted.current) setError(failure.message); }
+    finally { if (mounted.current) setChecking(false); }
+  }
+
   return <section className="my-5 rounded-xl border border-green-300 p-4" aria-busy={sending}>
     <h3 className="font-semibold">Test monthly report email</h3>
     <p className="my-2 text-sm">Send the selected month's Excel report to the admin email configured in Railway.</p>
@@ -104,6 +122,19 @@ export default function TestReportEmail({ month }) {
       {sending ? "Sending test report…" : "Send test report"}
     </button>
     {sending && <p role="status" className="mt-3">Sending the {month} Excel report. Please wait; clicking again will not send a second request.</p>}
+    <div className="flex flex-wrap gap-4 mt-4">
+      {lastId && <button type="button" disabled={sending || checking} onClick={() => checkDelivery()} className="underline">Check test delivery</button>}
+      <button type="button" disabled={sending || checking || !validMonth(month)} onClick={() => checkDelivery(true)} className="underline">Check scheduled report</button>
+    </div>
+    {checking && <p role="status" className="mt-3">Checking email delivery…</p>}
+    {delivery && <div role="status" className="mt-4 rounded-xl border p-3">
+      <p className="font-semibold">{delivery.scheduled ? "Scheduled report" : "Test report"} · {delivery.month}</p>
+      <p>Send status: {delivery.send_status}. Delivery status: {delivery.provider_status}.</p>
+      {delivery.provider_status === "delivered" && <p>Brevo reports delivery to the recipient's mail server. Check the inbox and Spam folder for the attachment.</p>}
+      {delivery.provider_status === "unavailable" && <p>Delivery details could not be checked. Review Brevo history and API permissions.</p>}
+      {delivery.scheduled && <p>Scheduled for {new Date(delivery.scheduled_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Reports delayed by downtime are checked again after restart.</p>}
+      {delivery.events.map((event, index) => <p key={index} className="text-sm">{event.event}{event.reason ? `: ${event.reason}` : ""}</p>)}
+    </div>}
     {message && <p role="status" className="mt-3">{message}</p>}
     {error && <p role="alert" className="mt-3">{error}</p>}
   </section>;

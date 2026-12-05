@@ -94,9 +94,10 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   const read = (options.method || "GET").toUpperCase() === "GET";
+  const cacheable = read && options.cache !== "no-store";
   const key = session.token + endpoint;
 
-  if (read) {
+  if (cacheable) {
     const saved = cache.get(key);
 
     if (saved && saved.until > Date.now()) {
@@ -106,7 +107,7 @@ export async function apiRequest(endpoint, options = {}) {
     if (inFlight.has(key)) {
       return inFlight.get(key);
     }
-  } else {
+  } else if (!read) {
     invalidateRecords();
   }
 
@@ -141,7 +142,7 @@ export async function apiRequest(endpoint, options = {}) {
       const data =
         response.status === 204 ? null : await response.json();
 
-      if (read && revision === startedAt) {
+      if (cacheable && revision === startedAt) {
         cache.set(key, {
           data,
           until: Date.now() + CACHE_MS,
@@ -156,7 +157,7 @@ export async function apiRequest(endpoint, options = {}) {
     }
   })();
 
-  if (read) {
+  if (cacheable) {
     inFlight.set(key, pending);
   }
 
