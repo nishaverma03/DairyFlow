@@ -1,3 +1,4 @@
+import { reportWorkbook } from "../utils/reportWorkbook.js";
 import TestReportEmail from "./TestReportEmail.jsx";
 import { useEffect, useState } from "react";
 import { apiRequest } from "../api/dairyApi.js";
@@ -29,27 +30,7 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
   async function download() {
     setBusy(true);
     try {
-      const { default: ExcelJS } = await import("exceljs");
-      const book = new ExcelJS.Workbook();
-      const summary = book.addWorksheet("Monthly purchases");
-      summary.addRow(["Month", month]);
-      summary.addRow(["Customer", "Delivered litres", "Present days", "Absent days", "Total purchased (INR)"]);
-      rows.forEach(r => summary.addRow([r.name, Number(r.litres), r.present, r.absent, Number(r.amount)]));
-      summary.addRow(["Total", litres, rows.reduce((s,r)=>s+r.present,0), rows.reduce((s,r)=>s+r.absent,0), paise/100]);
-      const detail = book.addWorksheet("Deliveries");
-      detail.addRow(["Date", "Customer", "Attendance", "Actual litres", "Saved rate (INR/L)", "Amount (INR)"]);
-      entries.forEach(r => detail.addRow([r.day, r.name, r.status, Number(r.milk), Number(r.rate), Number(r.amount)]));
-      for (const [sheet, header] of [[summary, 2], [detail, 1]]) {
-        sheet.views = [{state:"frozen", ySplit:header}];
-        sheet.columns.forEach(column => { column.width = 24; });
-        sheet.getRow(header).eachCell(cell => {
-          cell.font = {bold:true, color:{argb:"FFFFFFFF"}};
-          cell.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FF166044"}};
-        });
-      }
-      summary.getColumn(5).numFmt = "#,##0.00";
-      detail.getColumn(5).numFmt = "#,##0.00";
-      detail.getColumn(6).numFmt = "#,##0.00";
+      const book = await reportWorkbook(data, month, customer?.id ?? null);
       const bytes = await book.xlsx.writeBuffer();
       const url = URL.createObjectURL(new Blob([bytes], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
       const link = document.createElement("a");
@@ -77,6 +58,9 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
         <strong className="text-2xl">₹{(paise/100).toFixed(2)}</strong>
         <p>{litres.toFixed(3)} L delivered</p>
       </div>
+      {!customer && Array.isArray(data.expenses) && <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        {[["Milk sales", data.total_amount], ["Expenses (paid and unpaid)", data.total_expenses], ["Net profit / loss", data.net_profit]].map(([label, amount]) => <div key={label} className="rounded-xl border p-4"><p>{label}</p><strong className="text-xl">₹{Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>)}
+      </div>}
       <button disabled={busy} onClick={download} className="bg-green-700 text-white rounded-xl px-4 py-3 mb-4 disabled:opacity-60">
         {busy ? "Preparing report…" : "Download Excel report"}
       </button>
@@ -84,6 +68,12 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
         <thead><tr>{["Buyer", "Litres", "Present", "Absent", "Total (INR)"].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead>
         <tbody>{rows.map(r=><tr key={r.customer_id}><td className="p-3">{r.name}</td><td className="p-3">{Number(r.litres).toFixed(3)}</td><td className="p-3">{r.present}</td><td className="p-3">{r.absent}</td><td className="p-3">₹{Number(r.amount).toFixed(2)}</td></tr>)}</tbody>
       </table></div> : <p>No saved deliveries for this month.</p>}
+      {!customer && data.expenses?.length > 0 && <div className="overflow-x-auto my-5">
+        <h3 className="font-semibold mb-2">Monthly expenses</h3>
+        <table className="w-full text-left"><thead><tr>{["Date", "Category", "Description", "Amount (INR)", "Status", "Paid date"].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
+          <tbody>{data.expenses.map(row => <tr key={row.id}><td className="p-3 whitespace-nowrap">{row.expense_date}</td><td className="p-3">{row.category}</td><td className="p-3">{row.description}</td><td className="p-3">{Number(row.amount).toFixed(2)}</td><td className="p-3">{row.payment_status}</td><td className="p-3 whitespace-nowrap">{row.paid_date || "—"}</td></tr>)}</tbody>
+        </table>
+      </div>}
       {entries.length > 0 && <div className="overflow-x-auto mt-5">
         <h3 className="font-semibold mb-2">Saved deliveries</h3>
         <table className="w-full text-left">

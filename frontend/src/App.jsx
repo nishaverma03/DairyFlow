@@ -1,3 +1,4 @@
+import AdminExpenses from "./pages/AdminExpenses.jsx";
 import PasswordRecovery from "./components/PasswordRecovery.jsx";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
@@ -834,6 +835,8 @@ export default function App() {
             muted={muted}
           />
         )}
+
+        {page === "AdminExpenses" && <AdminExpenses setPage={setPage} bg={bg} card={card} dark={dark} />}
 
         {page === "AdminReports" && (
           <AdminReports

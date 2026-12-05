@@ -686,6 +686,12 @@ export default function FarmManagementPage({
         )}
       </div>
 
+      <section className={`rounded-2xl border p-5 mt-8 ${card}`}>
+        <h2 className="font-bold text-lg">Expense reports</h2>
+        <p className="my-3">The detailed records above are kept on this device. Enter reportable costs in Expense Management to save them for your dairy and include them in monthly reports.</p>
+        <button onClick={() => setPage("AdminExpenses")} className="rounded-xl bg-green-700 text-white px-4 py-3">Record an expense</button>
+      </section>
+
       {paymentModal?.staff && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
           <form onSubmit={recordPayment} className={`w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl border p-6 shadow-xl ${card}`}>
