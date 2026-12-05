@@ -1,4 +1,3 @@
-
 import os
 import secrets
 from dotenv import load_dotenv
@@ -18,9 +17,9 @@ from sqlalchemy.orm import Session
 
 from app.auth import valid_session
 from app.database import get_engine
-from app.models import Attendance, Customer, MilkRate, AutomaticAttendanceCursor
+from app.models import (Attendance, Customer, MilkRate, AutomaticAttendanceCursor, Expense,)
 from app.attendance_automation import business_today
-from app.schemas import AttendanceInput, CustomerInput, CustomerView, RateInput
+from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput,)
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -253,14 +252,115 @@ def monthly_attendance(
     ]
 
 
+
 @router.get("/reports/{year}/{month}")
 def monthly_report(year: Year, month: Month, db: DB):
+    start_date, end_date = month_bounds(year, month)
+
+    # Fetch attendance and calculate milk sales
     rows = db.execute(
         select(Attendance, Customer.name)
         .join(Customer)
-        .where(Attendance.day.between(*month_bounds(year, month)))
+        .where(Attendance.day.between(start_date, end_date))
         .order_by(Customer.id, Attendance.day)
     )
+
+    customers = {}
+    deliveries = []
+
+    for record, name in rows:
+        amount = Decimal("0.00")
+
+        if record.status == "Present":
+            amount = (record.milk * record.rate).quantize(
+                Decimal("0.01"), rounding=ROUND_HALF_UP
+            )
+
+        deliveries.append({
+            "customer_id": record.customer_id,
+            "name": name,
+            "day": record.day,
+            "status": record.status,
+            "milk": record.milk,
+            "rate": record.rate,
+            "amount": amount,
+        })
+
+        item = customers.setdefault(
+            record.customer_id,
+            {
+                "customer_id": record.customer_id,
+                "name": name,
+                "present": 0,
+                "absent": 0,
+                "litres": Decimal("0.000"),
+                "amount": Decimal("0.00"),
+            },
+        )
+
+        if record.status == "Present":
+            item["present"] += 1
+            item["litres"] += record.milk
+            item["amount"] += amount
+        else:
+            item["absent"] += 1
+
+    # Fetch expenses incurred during the selected month
+    expense_rows = db.scalars(
+        select(Expense)
+        .where(Expense.expense_date.between(start_date, end_date))
+        .order_by(Expense.expense_date, Expense.id)
+    ).all()
+
+    expenses = []
+    category_totals = {}
+
+    for expense in expense_rows:
+        expenses.append({
+            "id": expense.id,
+            "category": expense.category,
+            "description": expense.description,
+            "amount": expense.amount,
+            "expense_date": expense.expense_date,
+            "payment_status": expense.payment_status,
+            "paid_date": expense.paid_date,
+        })
+
+        category_totals[expense.category] = (
+            category_totals.get(expense.category, Decimal("0.00"))
+            + expense.amount
+        )
+
+    total_litres = sum(
+        (item["litres"] for item in customers.values()),
+        Decimal("0.000"),
+    )
+
+    total_amount = sum(
+        (item["amount"] for item in customers.values()),
+        Decimal("0.00"),
+    )
+
+    total_expenses = sum(
+        (expense["amount"] for expense in expenses),
+        Decimal("0.00"),
+    )
+
+    net_profit = total_amount - total_expenses
+
+    return {
+        "year": year,
+        "month": month,
+        "customers": list(customers.values()),
+        "deliveries": deliveries,
+        "total_litres": total_litres,
+        "total_amount": total_amount,
+        "expenses": expenses,
+        "expense_categories": category_totals,
+        "total_expenses": total_expenses,
+        "net_profit": net_profit,
+    }
+
 
     customers = {}
     deliveries = []
@@ -311,3 +411,82 @@ def monthly_report(year: Year, month: Month, db: DB):
             item["amount"] for item in customers.values()
         ),
     }
+
+
+
+#           EXPENSE MANAGEMENT  
+
+def expense_to_dict(expense):
+    return {
+        "id": expense.id,
+        "category": expense.category,
+        "description": expense.description,
+        "amount": expense.amount,
+        "expense_date": expense.expense_date,
+        "payment_status": expense.payment_status,
+        "paid_date": expense.paid_date,
+    }
+
+
+def prepare_expense_data(body):
+    values = body.model_dump()
+
+    if values["payment_status"] == "Paid":
+        if values["paid_date"] is None:
+            values["paid_date"] = date.today()
+    else:
+        values["paid_date"] = None
+
+    return values
+
+
+@router.post("/expenses", status_code=201)
+def add_expense(body: ExpenseInput, db: DB):
+    expense = Expense(**prepare_expense_data(body))
+
+    db.add(expense)
+    db.commit()
+    db.refresh(expense)
+
+    return expense_to_dict(expense)
+
+
+@router.get("/expenses")
+def list_expenses(db: DB):
+    expenses = db.scalars(
+        select(Expense).order_by(
+            Expense.expense_date.desc(),
+            Expense.id.desc()
+        )
+    ).all()
+
+    return [expense_to_dict(item) for item in expenses]
+
+
+@router.put("/expenses/{expense_id}")
+def update_expense(expense_id: int, body: ExpenseInput, db: DB):
+    expense = db.get(Expense, expense_id)
+
+    if not expense:
+        raise HTTPException(404, "Expense not found")
+
+    for field, value in prepare_expense_data(body).items():
+        setattr(expense, field, value)
+
+    db.commit()
+    db.refresh(expense)
+
+    return expense_to_dict(expense)
+
+
+@router.delete("/expenses/{expense_id}", status_code=204)
+def delete_expense(expense_id: int, db: DB):
+    expense = db.get(Expense, expense_id)
+
+    if not expense:
+        raise HTTPException(404, "Expense not found")
+
+    db.delete(expense)
+    db.commit()
+
+    return Response(status_code=204)
