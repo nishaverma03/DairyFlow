@@ -1,3 +1,5 @@
+import StaffManagement from "./pages/StaffManagement.jsx";
+import AdminExpenses from "./pages/AdminExpenses.jsx";
 import PasswordRecovery from "./components/PasswordRecovery.jsx";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { initialNavigation, useNavigationHistory, returnToPreviousScreen } from "./hooks/useNavigationHistory.js";
@@ -14,6 +16,7 @@ import Footer from "./components/layout/Footer.jsx";
 
 import Home from "./pages/Home.jsx";
 import AdministrationPage from "./pages/AdministrationPage.jsx";
+import FarmManagementPage from "./pages/FarmManagementPage.jsx";
 import AdminReceivers from "./pages/AdminReceivers.jsx";
 import AdminAttendance from "./pages/AdminAttendance.jsx";
 import AdminPayments from "./pages/AdminPayments.jsx";
@@ -25,7 +28,7 @@ import MenuPage from "./pages/MenuPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
-import FarmManagementPage from "./pages/FarmManagementPage.jsx";
+import FarmExpenses from "./pages/FarmExpenses.jsx";
 
 export default function App() {
   const [recoveringPassword, setRecoveringPassword] = useState(false);
@@ -35,8 +38,9 @@ export default function App() {
     !!savedSession()
   );
 
+  // Show Landing Page first whenever the user is logged out.
   const [showLanding, setShowLanding] = useState(
-    !savedSession() && window.location.hash !== "#/login"
+    !savedSession()
   );
 
   const [dark, setDark] = useState(
@@ -214,11 +218,15 @@ export default function App() {
     }
 
     try {
-      await apiRequest(`/api/rates/${localDay()}`, { method: "PUT", body: JSON.stringify({ rate: nextRate }) });
+      await apiRequest(`/api/rates/${localDay()}`, {
+        method: "PUT",
+        body: JSON.stringify({ rate: nextRate })
+      });
     } catch (error) {
       alert(error.message);
       return;
     }
+
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
@@ -313,6 +321,7 @@ export default function App() {
 
   const removeCustomer = async (customerId) => {
     if (removingCustomer !== null) return;
+
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -321,7 +330,7 @@ export default function App() {
 
     if (
       !window.confirm(
-        t("Remove {name} from Milk Receivers?").replace(
+        t("Deactivate {name}? They will disappear from Home, but saved deliveries and monthly report totals will stay.").replace(
           "{name}",
           customer.name
         )
@@ -331,10 +340,11 @@ export default function App() {
     }
 
     setRemovingCustomer(customerId);
+
     try {
       await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
-      alert(error.message || t("Unable to remove this buyer. Please try again."));
+      alert(error.message || t("Unable to deactivate this buyer. Please try again."));
       return;
     } finally {
       setRemovingCustomer(null);
@@ -427,12 +437,15 @@ export default function App() {
       } else if (wasSignedIn) {
         setShowLanding(true);
       }
+
       wasSignedIn = !!session;
     }
+
     syncSession();
     window.addEventListener("dairyflow-session", syncSession);
     window.addEventListener("storage", syncSession);
     window.addEventListener("focus", syncSession);
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("dairyflow-session", syncSession);
@@ -462,6 +475,7 @@ export default function App() {
   // Updated back navigation
   const goBack = () => {
     if (returnToPreviousScreen()) return;
+
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
@@ -597,7 +611,9 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [page, loggedIn]);
 
-  if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  if (!loggedIn && recoveringPassword) {
+    return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  }
 
   // Show Landing Page before Login
   if (!loggedIn && showLanding) {
@@ -640,8 +656,10 @@ export default function App() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (signingIn) return;
+
               setSigningIn(true);
               setLoginError("");
+
               try {
                 await signIn(email.trim(), password);
                 setPassword("");
@@ -710,7 +728,15 @@ export default function App() {
               {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
-          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">{t("Forgot password?")}</button>
+
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => setRecoveringPassword(true)}
+            className="w-full mt-5 text-green-800 underline"
+          >
+            {t("Forgot password?")}
+          </button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
             © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
@@ -793,18 +819,31 @@ export default function App() {
         {[
           "FarmFeed",
           "FarmMedicine",
-          "FarmStaff",
           "FarmInventory",
         ].includes(page) && (
-            <FarmManagementPage
-              page={page}
-              setPage={setPage}
-              dark={dark}
-              bg={bg}
-              card={card}
-              muted={muted}
-            />
-          )}
+<FarmManagementPage
+            page={page}
+            setPage={setPage}
+            dark={dark}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {page === "FarmExpenses" && (
+          <FarmExpenses
+            key={page}
+            page={page}
+            setPage={setPage}
+            dark={dark}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {page === "FarmStaff" && <StaffManagement setPage={setPage} bg={bg} card={card} dark={dark} />}
 
         {page === "AdminReceivers" && (
           <AdminReceivers
@@ -829,7 +868,7 @@ export default function App() {
           />
         )}
 
-        {/* Updated: AdminAttendance now fetches and saves its own backend records */}
+        {/* AdminAttendance fetches and saves its own backend records */}
         {page === "AdminAttendance" && (
           <AdminAttendance
             dark={dark}
@@ -852,6 +891,8 @@ export default function App() {
             muted={muted}
           />
         )}
+
+        {page === "AdminExpenses" && <AdminExpenses setPage={setPage} bg={bg} card={card} dark={dark} />}
 
         {page === "AdminReports" && (
           <AdminReports

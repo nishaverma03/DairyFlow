@@ -66,7 +66,7 @@ const Home = ({
           </h2>
 
           <p className={`mt-1 text-sm leading-relaxed ${muted}`}>
-            {t("Add or remove people who get milk.")}
+            {t("Add or deactivate people who get milk.")}
           </p>
 
           <div className="mt-4 flex items-center gap-3">
@@ -83,8 +83,8 @@ const Home = ({
             <button
               type="button"
               onClick={() => setPage("AdminReceivers")}
-              title={t("Remove a person")}
-              aria-label={t("Remove a person")}
+              title={t("Deactivate a buyer")}
+              aria-label={t("Deactivate a buyer")}
               className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-3xl font-bold leading-none text-red-700 transition hover:scale-105 hover:border-red-300 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2"
             >
               <span aria-hidden="true">−</span>

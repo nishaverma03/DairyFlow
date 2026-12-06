@@ -52,12 +52,12 @@ def client(test_engine, db_session):
     app.dependency_overrides[session] = override_session
     app.dependency_overrides[require_manager] = override_manager
 
+    # Keep lifespan background jobs away from any developer DATABASE_URL.
+    test_client = TestClient(app)
     try:
-        # Do not enter the TestClient context manager:
-        # that would trigger the production application lifespan.
-        with TestClient(app) as test_client:
-            yield test_client
+        yield test_client
     finally:
+        test_client.close()
         app.dependency_overrides.clear()
 
 
