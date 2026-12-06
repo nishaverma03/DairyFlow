@@ -1,3 +1,4 @@
+
 import InactiveBuyers from "../components/InactiveBuyers.jsx";
 import { deliveryAmount } from "../utils/money.js";
 
@@ -132,7 +133,7 @@ const AdminReceivers = ({
           </div>
         </div>
 
-        {/* Optional custom price */}
+        {/* Optional personal customer price */}
         <div
           className={`mt-4 rounded-xl border p-4 ${
             dark
@@ -141,7 +142,7 @@ const AdminReceivers = ({
           }`}
         >
           <label className="block text-sm font-semibold mb-2">
-            Special Customer Price (Optional)
+            Personal Customer Price (Optional)
           </label>
 
           <input
@@ -157,7 +158,7 @@ const AdminReceivers = ({
           />
 
           <p className={`mt-2 text-sm ${muted}`}>
-            Enter a special price for family members or friends.
+            Set an individual milk price for this customer.
             Leave this empty to use today's automatic price.
           </p>
         </div>
@@ -183,7 +184,7 @@ const AdminReceivers = ({
               <p className="mt-1 text-sm text-gray-600">
                 {newCustomerRate.trim() === ""
                   ? "Using today's automatic price"
-                  : "Using this customer's special price"}
+                  : "Using this customer's personal price"}
               </p>
             </div>
 
