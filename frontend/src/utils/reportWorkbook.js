@@ -17,6 +17,9 @@ export async function reportWorkbook(report, month, customerId = null) {
     summary.addRow([]);
     summary.addRow(["Financial Summary", "Amount (INR)"]);
     summary.addRow(["Total Milk Sales", Number(report.total_amount)]);
+    for (const category of ["Feed & Nutrition", "Vaccination & Medicines", "Staff Management", "Farm Inventory"]) {
+      summary.addRow([category, Number(report.expense_categories?.[category] || 0)]);
+    }
     summary.addRow(["Total Expenses", Number(report.total_expenses)]);
     summary.addRow(["Net Profit / Loss", Number(report.net_profit)]);
     const expenses = book.addWorksheet("Expenses");

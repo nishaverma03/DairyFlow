@@ -61,6 +61,13 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
       {!customer && Array.isArray(data.expenses) && <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
         {[["Milk sales", data.total_amount], ["Expenses (paid and unpaid)", data.total_expenses], ["Net profit / loss", data.net_profit]].map(([label, amount]) => <div key={label} className="rounded-xl border p-4"><p>{label}</p><strong className="text-xl">₹{Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>)}
       </div>}
+      {!customer && data.expense_categories && <div className="rounded-xl border p-4 mb-5">
+        <h3 className="font-semibold mb-3">Expense breakdown</h3>
+        <p className="text-sm mb-3">Net profit / loss = milk sales − total expenses from all categories, including paid and unpaid costs.</p>
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {["Feed & Nutrition", "Vaccination & Medicines", "Staff Management", "Farm Inventory"].map(category => <div key={category} className="flex justify-between gap-3"><dt>{category}</dt><dd className="font-semibold">₹{Number(data.expense_categories[category] || 0).toFixed(2)}</dd></div>)}
+        </dl>
+      </div>}
       <button disabled={busy} onClick={download} className="bg-green-700 text-white rounded-xl px-4 py-3 mb-4 disabled:opacity-60">
         {busy ? "Preparing report…" : "Download Excel report"}
       </button>

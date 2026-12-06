@@ -5,6 +5,7 @@ import logging
 import os
 from calendar import monthrange
 from datetime import datetime
+from decimal import Decimal
 from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -139,6 +140,9 @@ def excel_attachment(report, period):
         "Total Milk Sales",
         report["total_amount"],
     ])
+
+    for category in ["Feed & Nutrition", "Vaccination & Medicines", "Staff Management", "Farm Inventory"]:
+        summary.append([category, report["expense_categories"].get(category, Decimal("0.00"))])
 
     expenses_row = summary.max_row + 1
     summary.append([
