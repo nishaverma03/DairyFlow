@@ -1,3 +1,4 @@
+import InactiveBuyers from "../components/InactiveBuyers.jsx";
 import { deliveryAmount } from "../utils/money.js";
 const AdminReceivers = ({
   dark,
@@ -28,7 +29,7 @@ const AdminReceivers = ({
     <h1 className="text-3xl font-bold">People</h1>
 
     <p className={`mt-2 ${muted}`}>
-      Add someone new to your milk receiver list or remove a person who no longer receives milk.
+      Add someone new to your milk receiver list or deactivate a buyer who no longer receives milk. Previous deliveries stay in reports.
     </p>
 
     <form
@@ -105,8 +106,8 @@ const AdminReceivers = ({
     </form>
 
     <div className="mt-8 mb-4 flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xl font-bold">− Remove a Person</h2>
-      <p className={`text-sm ${muted}`}>Your list updates as soon as you add or remove someone.</p>
+      <h2 className="text-xl font-bold">Deactivate a buyer</h2>
+      <p className={`text-sm ${muted}`}>Deactivation hides the buyer from Home and preserves their delivery history.</p>
     </div>
 
     <div className={`rounded-2xl border overflow-hidden ${card}`}>
@@ -144,7 +145,7 @@ const AdminReceivers = ({
                     onClick={() => removeCustomer(customer.id)}
                     className="px-3 py-2 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold"
                   >
-                    {removingCustomer === customer.id ? "Removing…" : "− Remove"}
+                    {removingCustomer === customer.id ? "Deactivating…" : "Deactivate"}
                   </button>
                 </td>
               </tr>
@@ -153,6 +154,7 @@ const AdminReceivers = ({
         </table>
       </div>
     </div>
+    <InactiveBuyers refreshKey={customers} />
   </div>
 );
 

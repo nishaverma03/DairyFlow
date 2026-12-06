@@ -58,3 +58,7 @@ class ExpenseInput(Input):
     payment_status: Literal["Paid", "Unpaid"] = "Paid"
 
     paid_date: date | None = None
+
+
+class PermanentDeleteInput(Input):
+    confirm_name: Annotated[str, StringConstraints(min_length=1, max_length=120)]

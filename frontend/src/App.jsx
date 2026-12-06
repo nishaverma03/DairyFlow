@@ -307,7 +307,7 @@ export default function App() {
 
     if (
       !window.confirm(
-        t("Remove {name} from Milk Receivers?").replace(
+        t("Deactivate {name}? They will disappear from Home, but saved deliveries and monthly report totals will stay.").replace(
           "{name}",
           customer.name
         )
@@ -320,7 +320,7 @@ export default function App() {
     try {
       await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
-      alert(error.message || t("Unable to remove this buyer. Please try again."));
+      alert(error.message || t("Unable to deactivate this buyer. Please try again."));
       return;
     } finally {
       setRemovingCustomer(null);

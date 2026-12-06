@@ -50,7 +50,7 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
         className="block my-3 rounded-lg border px-3 py-2 bg-white text-gray-900" />
     </label>
     {showEmailTest && <TestReportEmail key={month} month={month} />}
-    <p className="text-sm mb-4">Charges use the quantity and rate saved for each delivery.</p>
+    <p className="text-sm mb-4">Charges use the quantity and rate saved for each delivery. Inactive buyers remain here because their previous deliveries are part of this month’s totals.</p>
     {error && <p role="alert">{error} <button onClick={()=>{setError("");setRetry(r=>r+1);}} className="underline">Retry</button></p>}
     {!month ? <p>Select a month.</p> : !data && !error ? <p role="status">Loading saved deliveries…</p> : data && <>
       <div className="rounded-xl bg-green-100 text-green-950 p-4 mb-4">
@@ -66,7 +66,7 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
       </button>
       {rows.length ? <div className="overflow-x-auto"><table className="w-full text-left">
         <thead><tr>{["Buyer", "Litres", "Present", "Absent", "Total (INR)"].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead>
-        <tbody>{rows.map(r=><tr key={r.customer_id}><td className="p-3">{r.name}</td><td className="p-3">{Number(r.litres).toFixed(3)}</td><td className="p-3">{r.present}</td><td className="p-3">{r.absent}</td><td className="p-3">₹{Number(r.amount).toFixed(2)}</td></tr>)}</tbody>
+        <tbody>{rows.map(r=><tr key={r.customer_id}><td className="p-3">{r.name}{r.active === false && <span className="ml-2 text-sm font-semibold">(Inactive)</span>}</td><td className="p-3">{Number(r.litres).toFixed(3)}</td><td className="p-3">{r.present}</td><td className="p-3">{r.absent}</td><td className="p-3">₹{Number(r.amount).toFixed(2)}</td></tr>)}</tbody>
       </table></div> : <p>No saved deliveries for this month.</p>}
       {!customer && data.expenses?.length > 0 && <div className="overflow-x-auto my-5">
         <h3 className="font-semibold mb-2">Monthly expenses</h3>
@@ -79,7 +79,7 @@ export default function FinancialReport({ customer, showEmailTest = false }) {
         <table className="w-full text-left">
           <thead><tr>{["Date", "Buyer", "Status", "Litres", "Rate (INR/L)", "Amount (INR)"].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead>
           <tbody>{entries.map(r=><tr key={r.customer_id + r.day}>
-            <td className="p-3 whitespace-nowrap">{r.day}</td><td className="p-3">{r.name}</td>
+            <td className="p-3 whitespace-nowrap">{r.day}</td><td className="p-3">{r.name}{r.active === false && <span className="ml-2 text-sm font-semibold">(Inactive)</span>}</td>
             <td className="p-3">{r.status}</td><td className="p-3">{Number(r.milk).toFixed(3)}</td>
             <td className="p-3">{Number(r.rate).toFixed(2)}</td><td className="p-3">{Number(r.amount).toFixed(2)}</td>
           </tr>)}</tbody>
