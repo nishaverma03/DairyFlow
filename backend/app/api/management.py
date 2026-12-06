@@ -21,6 +21,7 @@ from app.models import (Attendance, Customer, MilkRate, AutomaticAttendanceCurso
 from app.attendance_automation import business_today
 from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput, PermanentDeleteInput, PurgeInactiveInput,)
 
+from app.farm_models import FarmRecord
 from app.staff_models import StaffPayment
 
 bearer = HTTPBearer(auto_error=False)
@@ -511,6 +512,8 @@ def update_expense(expense_id: int, body: ExpenseInput, db: DB):
 
     if db.scalar(select(StaffPayment.id).where(StaffPayment.expense_id == expense_id)):
         raise HTTPException(409, "Edit this salary payment from Staff Management to keep its history consistent.")
+    if db.scalar(select(FarmRecord.id).where(FarmRecord.expense_id == expense_id)):
+        raise HTTPException(409, "Edit this cost from its Feed, Medicine or Inventory record to keep reports consistent.")
     for field, value in prepare_expense_data(body).items():
         setattr(expense, field, value)
 
@@ -529,6 +532,8 @@ def delete_expense(expense_id: int, db: DB):
 
     if db.scalar(select(StaffPayment.id).where(StaffPayment.expense_id == expense_id)):
         raise HTTPException(409, "Delete this salary payment from Staff Management to keep its history consistent.")
+    if db.scalar(select(FarmRecord.id).where(FarmRecord.expense_id == expense_id)):
+        raise HTTPException(409, "Delete this cost from its Feed, Medicine or Inventory record to keep reports consistent.")
     db.delete(expense)
     db.commit()
 

@@ -27,7 +27,7 @@ import MenuPage from "./pages/MenuPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
 
-import FarmManagementPage from "./pages/FarmManagementPage.jsx";
+import FarmExpenses from "./pages/FarmExpenses.jsx";
 
 export default function App() {
   const [recoveringPassword, setRecoveringPassword] = useState(false);
@@ -804,7 +804,7 @@ export default function App() {
           "FarmMedicine",
           "FarmInventory",
         ].includes(page) && (
-          <FarmManagementPage
+          <FarmExpenses key={page}
             page={page}
             setPage={setPage}
             dark={dark}
