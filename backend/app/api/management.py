@@ -9,7 +9,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -19,7 +19,7 @@ from app.auth import valid_session
 from app.database import get_engine
 from app.models import (Attendance, Customer, MilkRate, AutomaticAttendanceCursor, Expense,)
 from app.attendance_automation import business_today
-from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput,)
+from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput, PermanentDeleteInput,)
 
 from app.staff_models import StaffPayment
 
@@ -89,10 +89,10 @@ def save_rate(day: date, body: RateInput, db: DB):
 
 
 @router.get("/customers", response_model=list[CustomerView])
-def list_customers(db: DB):
+def list_customers(db: DB, inactive: bool = False):
     return db.scalars(
         select(Customer)
-        .where(Customer.active.is_(True))
+        .where(Customer.active.is_(not inactive))
         .order_by(Customer.id)
     ).all()
 
@@ -144,6 +144,24 @@ def archive_customer(customer_id: int, db: DB):
         raise HTTPException(404, "Customer not found")
 
     customer.active = False
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/customers/{customer_id}/permanent", status_code=204)
+def permanently_delete_customer(customer_id: int, db: DB, body: PermanentDeleteInput):
+    # Lock the profile before removing dependent history in one transaction.
+    db.execute(update(Customer).where(Customer.id == customer_id).values(id=Customer.id))
+    customer = db.get(Customer, customer_id)
+    if not customer:
+        raise HTTPException(404, "Customer not found")
+    if customer.active:
+        raise HTTPException(409, "Deactivate this buyer before permanently deleting records")
+    if body.confirm_name != customer.name:
+        raise HTTPException(400, "Type the buyer's exact name to confirm deletion")
+    db.execute(delete(Attendance).where(Attendance.customer_id == customer_id))
+    db.execute(delete(AutomaticAttendanceCursor).where(AutomaticAttendanceCursor.customer_id == customer_id))
+    db.delete(customer)
     db.commit()
     return Response(status_code=204)
 
@@ -261,7 +279,7 @@ def monthly_report(year: Year, month: Month, db: DB):
 
     # Fetch attendance and calculate milk sales
     rows = db.execute(
-        select(Attendance, Customer.name)
+        select(Attendance, Customer.name, Customer.active)
         .join(Customer)
         .where(Attendance.day.between(start_date, end_date))
         .order_by(Customer.id, Attendance.day)
@@ -270,7 +288,7 @@ def monthly_report(year: Year, month: Month, db: DB):
     customers = {}
     deliveries = []
 
-    for record, name in rows:
+    for record, name, active in rows:
         amount = Decimal("0.00")
 
         if record.status == "Present":
@@ -281,6 +299,7 @@ def monthly_report(year: Year, month: Month, db: DB):
         deliveries.append({
             "customer_id": record.customer_id,
             "name": name,
+            "active": active,
             "day": record.day,
             "status": record.status,
             "milk": record.milk,
@@ -293,6 +312,7 @@ def monthly_report(year: Year, month: Month, db: DB):
             {
                 "customer_id": record.customer_id,
                 "name": name,
+                "active": active,
                 "present": 0,
                 "absent": 0,
                 "litres": Decimal("0.000"),
@@ -367,7 +387,7 @@ def monthly_report(year: Year, month: Month, db: DB):
     customers = {}
     deliveries = []
 
-    for record, name in rows:
+    for record, name, active in rows:
         amount = Decimal("0.00")
         if record.status == "Present":
             amount = (record.milk * record.rate).quantize(
@@ -376,6 +396,7 @@ def monthly_report(year: Year, month: Month, db: DB):
         deliveries.append({
             "customer_id": record.customer_id,
             "name": name,
+            "active": active,
             "day": record.day,
             "status": record.status,
             "milk": record.milk,
@@ -387,6 +408,7 @@ def monthly_report(year: Year, month: Month, db: DB):
             {
                 "customer_id": record.customer_id,
                 "name": name,
+                "active": active,
                 "present": 0,
                 "absent": 0,
                 "litres": Decimal("0.000"),

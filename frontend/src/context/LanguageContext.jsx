@@ -5,6 +5,16 @@ const LanguageContext = createContext(null);
 const translations = {
   en: {},
   hi: {
+    "Deactivate a buyer": "ग्राहक को निष्क्रिय करें",
+    "Deactivate": "निष्क्रिय करें",
+    "Deactivating…": "निष्क्रिय किया जा रहा है…",
+    "Add or deactivate people who get milk.": "दूध लेने वाले लोगों को जोड़ें या निष्क्रिय करें।",
+    "Inactive buyers and permanent deletion": "निष्क्रिय ग्राहक और स्थायी रूप से हटाना",
+    "Permanently delete records": "रिकॉर्ड हमेशा के लिए हटाएं",
+    "No inactive buyers.": "कोई निष्क्रिय ग्राहक नहीं है।",
+    "Loading inactive buyers…": "निष्क्रिय ग्राहक लोड हो रहे हैं…",
+    "(Inactive)": "(निष्क्रिय)",
+
     // ---------- Navigation ----------
     "Home": "होम",
     "Dashboard": "डैशबोर्ड",
