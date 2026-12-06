@@ -43,3 +43,28 @@ def test_permanent_delete_requires_login(client):
     app.dependency_overrides.pop(require_manager)
     assert client.request('DELETE', '/api/customers/1/permanent', json={'confirm_name': 'Test'}).status_code == 401
     assert client.get('/api/customers?inactive=true').status_code == 401
+    assert client.post('/api/customers/purge-inactive', json={'confirm': 'DELETE INACTIVE BUYERS', 'customer_ids': [1]}).status_code == 401
+
+
+def test_bulk_delete_preserves_active_and_rejects_stale_list(client, db_session):
+    buyers = []
+    for index in range(3):
+        buyer = client.post('/api/customers', json={'name': f'Buyer {index}', 'phone': f'123456789{index}', 'milk': 1, 'rate': 55}).json()
+        buyers.append(buyer['id'])
+        db_session.add(Attendance(customer_id=buyer['id'], day=date.today(), status='Present', milk=1, rate=55))
+    db_session.commit()
+    for buyer_id in buyers[:2]:
+        assert client.delete(f'/api/customers/{buyer_id}').status_code == 204
+    endpoint = '/api/customers/purge-inactive'
+    body = {'confirm': 'DELETE INACTIVE BUYERS', 'customer_ids': buyers}
+    assert client.post(endpoint, json=body).status_code == 409
+    assert len(client.get('/api/customers?inactive=true').json()) == 2
+    assert client.post(endpoint, json={**body, 'confirm': 'wrong'}).status_code == 422
+    body['customer_ids'] = buyers[:2]
+    assert client.post(endpoint, json=body).json() == {'deleted_count': 2}
+    assert client.get('/api/customers?inactive=true').json() == []
+    assert [row['id'] for row in client.get('/api/customers').json()] == buyers[2:]
+    db_session.expire_all()
+    assert len(db_session.scalars(select(Attendance)).all()) == 1
+    assert len(db_session.scalars(select(AutomaticAttendanceCursor)).all()) == 1
+    assert client.post(endpoint, json=body).status_code == 409

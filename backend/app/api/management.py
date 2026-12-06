@@ -19,7 +19,7 @@ from app.auth import valid_session
 from app.database import get_engine
 from app.models import (Attendance, Customer, MilkRate, AutomaticAttendanceCursor, Expense,)
 from app.attendance_automation import business_today
-from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput, PermanentDeleteInput,)
+from app.schemas import (AttendanceInput, CustomerInput, CustomerView, RateInput, ExpenseInput, PermanentDeleteInput, PurgeInactiveInput,)
 
 from app.staff_models import StaffPayment
 
@@ -95,6 +95,21 @@ def list_customers(db: DB, inactive: bool = False):
         .where(Customer.active.is_(not inactive))
         .order_by(Customer.id)
     ).all()
+
+
+@router.post("/customers/purge-inactive")
+def purge_inactive_customers(body: PurgeInactiveInput, db: DB):
+    ids = sorted(set(body.customer_ids))
+    # Lock exactly the inactive profiles reviewed by the admin; never active buyers.
+    db.execute(update(Customer).where(Customer.id.in_(ids), Customer.active.is_(False)).values(id=Customer.id))
+    current = db.scalars(select(Customer.id).where(Customer.id.in_(ids), Customer.active.is_(False))).all()
+    if set(current) != set(ids):
+        raise HTTPException(409, "Buyer list changed. Refresh and confirm deletion again.")
+    db.execute(delete(Attendance).where(Attendance.customer_id.in_(ids)))
+    db.execute(delete(AutomaticAttendanceCursor).where(AutomaticAttendanceCursor.customer_id.in_(ids)))
+    db.execute(delete(Customer).where(Customer.id.in_(ids), Customer.active.is_(False)))
+    db.commit()
+    return {"deleted_count": len(ids)}
 
 
 @router.get("/customers/{customer_id}", response_model=CustomerView)
