@@ -5,6 +5,8 @@ const LanguageContext = createContext(null);
 const translations = {
   en: {},
   hi: {
+    "Quantity (kg)": "मात्रा (किलो)",
+    "Available Quantity (kg)": "उपलब्ध मात्रा (किलो)",
     "Feed Name": "चारे का नाम",
     "Quantity": "मात्रा",
     "Unit": "इकाई",

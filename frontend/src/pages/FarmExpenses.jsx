@@ -5,23 +5,25 @@ import { useLanguage } from "../context/LanguageContext.jsx";
 
 const sections = {
   FarmFeed: { kind: "feed", title: "Feed & Nutrition", storage: "dairyflow_feed_records", amount: "cost", date: "feedingDate", fields: [
-    ["feedName", "Feed Name"], ["quantity", "Quantity", "number"], ["unit", "Unit"], ["feedingDate", "Expense Date", "date"], ["cost", "Feed Cost (₹)", "money"], ["notes", "Notes", "text", true],
+    ["feedName", "Feed Name"], ["quantity", "Quantity (kg)", "number"], ["feedingDate", "Expense Date", "date"], ["cost", "Feed Cost (₹)", "money"], ["notes", "Notes", "text", true],
   ] },
   FarmMedicine: { kind: "medicine", title: "Vaccination & Medicines", storage: "dairyflow_medicine_records", amount: "cost", date: "dateGiven", fields: [
     ["medicine", "Medicine Name"], ["dateGiven", "Date Given", "date"], ["cost", "Medicine Cost (₹)", "money"], ["nextDose", "Next Dose Date", "date", true], ["vetName", "Veterinarian Name", "text", true], ["notes", "Notes", "text", true],
   ] },
   FarmInventory: { kind: "inventory", title: "Farm Inventory & Data", storage: "dairyflow_inventory_records", amount: "expense", date: "purchaseDate", fields: [
-    ["itemName", "Item Name"], ["category", "Category", "text", true], ["quantity", "Available Quantity", "number", true], ["unit", "Unit", "text", true], ["purchaseDate", "Purchase Date", "date"], ["expense", "Purchase Expense (₹)", "money"], ["supplier", "Supplier Name", "text", true],
+    ["itemName", "Item Name"], ["category", "Category", "text", true], ["quantity", "Available Quantity (kg)", "number", true], ["purchaseDate", "Purchase Date", "date"], ["expense", "Purchase Expense (₹)", "money"], ["supplier", "Supplier Name", "text", true],
   ] },
 };
 const money = amount => `₹${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function payload(config, value) {
-  return Object.fromEntries(config.fields.map(([name, , type, optional]) => {
+  const fields = Object.fromEntries(config.fields.map(([name, , type, optional]) => {
     const raw = value[name];
     if (optional && (type === "date" || type === "number")) return [name, raw === "" || raw == null ? null : raw];
     return [name, raw ?? ""];
   }));
+  if (config.kind !== "medicine") fields.unit = value.unit || "kg";
+  return fields;
 }
 
 function readBackup(key) {
@@ -127,7 +129,7 @@ export default function FarmExpenses({ page, setPage, bg, card, dark }) {
     {showForm && <form onSubmit={save} className={`border rounded-2xl p-5 my-5 ${card}`}>
       <h2 className="text-xl font-bold mb-4">{editing ? "Edit record" : "Add record"}</h2>
       <fieldset disabled={busy} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {config.fields.map(([name, label, type, optional]) => <label key={name}>{t(label)}{optional ? ` (${t("Optional")})` : ""}
+        {config.fields.map(([name, label, type, optional]) => <label key={name}>{name === "quantity" && form.unit && form.unit !== "kg" ? `${t("Quantity")} (${form.unit})` : t(label)}{optional ? ` (${t("Optional")})` : ""}
           <input className={input} type={type === "money" || type === "number" ? "number" : type || "text"} min={type === "money" || type === "number" ? "0" : undefined} step={type === "money" ? "0.01" : type === "number" ? "0.001" : undefined} maxLength={name === "notes" ? 1000 : name === "unit" ? 40 : 120} required={!optional} value={form[name] ?? ""} onChange={e => setForm(current => ({ ...current, [name]: e.target.value }))} />
         </label>)}
         <button className="rounded-xl bg-green-700 text-white px-4 py-3 sm:col-span-2" type="submit">{busy ? "Saving…" : "Save Record"}</button>
@@ -136,7 +138,7 @@ export default function FarmExpenses({ page, setPage, bg, card, dark }) {
     {!rows ? <p role="status">Loading farm records…</p> : !visible.length ? <p>No records for this month.</p> : <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {visible.map(row => <article key={row.id} className={`border rounded-2xl p-5 ${card}`}>
         <h2 className="font-bold text-xl mb-3">{row.data[config.fields[0][0]]}</h2>
-        {config.fields.slice(1).map(([name, label]) => <p key={name} className="my-2 break-words">{t(label)}: <strong>{name === config.amount ? money(row.data[name]) : row.data[name] ?? "—"}</strong></p>)}
+        {config.fields.slice(1).map(([name, label]) => <p key={name} className="my-2 break-words">{name === "quantity" && row.data.unit && row.data.unit !== "kg" ? `${t("Quantity")} (${row.data.unit})` : t(label)}: <strong>{name === config.amount ? money(row.data[name]) : row.data[name] ?? "—"}</strong></p>)}
         <div className="flex gap-4 mt-4"><button disabled={busy} onClick={() => { setForm(row.data); setEditing(row.id); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="underline text-green-600">Edit record</button>
           <button disabled={busy} onClick={() => remove(row)} className="underline text-red-500">Delete record</button></div>
       </article>)}
