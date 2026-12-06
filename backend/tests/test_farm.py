@@ -104,3 +104,14 @@ def test_farm_requires_auth(client):
     assert client.post('/api/farm/feed/import', json={'records': []}).status_code == 401
     assert client.put('/api/farm/feed/x', json={'id': 'x', 'data': FEED}).status_code == 401
     assert client.delete('/api/farm/feed/x').status_code == 401
+
+
+def test_kilogram_default_and_legacy_units_are_preserved(client):
+    data = {k: v for k, v in FEED.items() if k != 'unit'}
+    saved = client.post('/api/farm/feed', json={'id': 'kg-default', 'data': data})
+    assert saved.status_code == 201
+    assert saved.json()['data']['unit'] == 'kg'
+    legacy = {'records': [{'id': 'legacy-tonne', 'data': {**data, 'unit': 'tonne'}}]}
+    assert client.post('/api/farm/feed/import', json=legacy).status_code == 200
+    rows = client.get('/api/farm/feed').json()
+    assert next(row for row in rows if row['id'] == 'legacy-tonne')['data']['unit'] == 'tonne'

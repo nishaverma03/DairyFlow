@@ -22,7 +22,7 @@ class Fields(BaseModel):
 class Feed(Fields):
     feedName: str = Field(min_length=1, max_length=120)
     quantity: Quantity
-    unit: str = Field(min_length=1, max_length=40)
+    unit: str = Field(default="kg", min_length=1, max_length=40)
     feedingDate: date
     cost: Money
     notes: str = Field(default="", max_length=1000)
@@ -41,7 +41,7 @@ class Inventory(Fields):
     itemName: str = Field(min_length=1, max_length=120)
     category: str = Field(default="", max_length=120)
     quantity: Quantity | None = None
-    unit: str = Field(default="", max_length=40)
+    unit: str = Field(default="kg", max_length=40)
     purchaseDate: date
     expense: Money
     supplier: str = Field(default="", max_length=120)
