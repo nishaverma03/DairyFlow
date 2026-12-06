@@ -37,8 +37,9 @@ export default function App() {
     !!savedSession()
   );
 
+  // Show Landing Page first whenever the user is logged out.
   const [showLanding, setShowLanding] = useState(
-    !savedSession() && window.location.hash !== "#/login"
+    !savedSession()
   );
 
   const [dark, setDark] = useState(
@@ -215,11 +216,15 @@ export default function App() {
     }
 
     try {
-      await apiRequest(`/api/rates/${localDay()}`, {method:"PUT", body:JSON.stringify({rate:nextRate})});
+      await apiRequest(`/api/rates/${localDay()}`, {
+        method: "PUT",
+        body: JSON.stringify({ rate: nextRate })
+      });
     } catch (error) {
       alert(error.message);
       return;
     }
+
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
@@ -299,6 +304,7 @@ export default function App() {
 
   const removeCustomer = async (customerId) => {
     if (removingCustomer !== null) return;
+
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -317,6 +323,7 @@ export default function App() {
     }
 
     setRemovingCustomer(customerId);
+
     try {
       await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
@@ -413,12 +420,15 @@ export default function App() {
       } else if (wasSignedIn) {
         setShowLanding(true);
       }
+
       wasSignedIn = !!session;
     }
+
     syncSession();
     window.addEventListener("dairyflow-session", syncSession);
     window.addEventListener("storage", syncSession);
     window.addEventListener("focus", syncSession);
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("dairyflow-session", syncSession);
@@ -448,6 +458,7 @@ export default function App() {
   // Updated back navigation
   const goBack = () => {
     if (returnToPreviousScreen()) return;
+
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
@@ -583,7 +594,9 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [page, loggedIn]);
 
-  if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  if (!loggedIn && recoveringPassword) {
+    return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  }
 
   // Show Landing Page before Login
   if (!loggedIn && showLanding) {
@@ -626,8 +639,10 @@ export default function App() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (signingIn) return;
+
               setSigningIn(true);
               setLoginError("");
+
               try {
                 await signIn(email.trim(), password);
                 setPassword("");
@@ -696,7 +711,15 @@ export default function App() {
               {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
-          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">{t("Forgot password?")}</button>
+
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => setRecoveringPassword(true)}
+            className="w-full mt-5 text-green-800 underline"
+          >
+            {t("Forgot password?")}
+          </button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
             © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
@@ -807,14 +830,14 @@ export default function App() {
             setNewCustomerMilk={setNewCustomerMilk}
             addCustomer={addCustomer}
             removeCustomer={removeCustomer}
-              removingCustomer={removingCustomer}
+            removingCustomer={removingCustomer}
             bg={bg}
             card={card}
             muted={muted}
           />
         )}
 
-        {/* Updated: AdminAttendance now fetches and saves its own backend records */}
+        {/* AdminAttendance fetches and saves its own backend records */}
         {page === "AdminAttendance" && (
           <AdminAttendance
             dark={dark}
