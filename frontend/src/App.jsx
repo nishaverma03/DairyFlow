@@ -16,6 +16,7 @@ import Footer from "./components/layout/Footer.jsx";
 
 import Home from "./pages/Home.jsx";
 import AdministrationPage from "./pages/AdministrationPage.jsx";
+import FarmManagementPage from "./pages/FarmManagementPage.jsx";
 import AdminReceivers from "./pages/AdminReceivers.jsx";
 import AdminAttendance from "./pages/AdminAttendance.jsx";
 import AdminPayments from "./pages/AdminPayments.jsx";
@@ -79,6 +80,7 @@ export default function App() {
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerMilk, setNewCustomerMilk] = useState("1");
+  const [newCustomerRate, setNewCustomerRate] = useState("");
 
   // Load customers from backend
   useEffect(() => {
@@ -230,6 +232,7 @@ export default function App() {
     setIsEditingMilkRate(false);
   };
 
+
   // Add customer
   const addCustomer = async (event) => {
     event.preventDefault();
@@ -237,7 +240,9 @@ export default function App() {
     const name = newCustomerName.trim();
     const phone = newCustomerPhone.trim();
     const milk = Number(newCustomerMilk);
-    const rate = todayMilkRate;
+
+    const customRate =
+      newCustomerRate.trim() === "" ? null : Number(newCustomerRate);
 
     if (!name || !phone) {
       alert(t("Please enter the customer name and phone number."));
@@ -263,6 +268,16 @@ export default function App() {
       return;
     }
 
+    if (
+      customRate !== null &&
+      (!Number.isFinite(customRate) ||
+        customRate < 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(newCustomerRate.trim()))
+    ) {
+      alert("Please enter a valid price with up to 2 decimal places.");
+      return;
+    }
+
     try {
       setCustomerError("");
 
@@ -272,7 +287,7 @@ export default function App() {
           name,
           phone,
           milk,
-          rate,
+          rate: customRate,
         }),
       });
 
@@ -291,6 +306,7 @@ export default function App() {
       setNewCustomerName("");
       setNewCustomerPhone("");
       setNewCustomerMilk("1");
+      setNewCustomerRate("");
 
       alert(t("Customer added successfully!"));
     } catch (error) {
@@ -298,6 +314,7 @@ export default function App() {
       alert(error.message || t("Failed to add customer. Please try again."));
     }
   };
+
 
   // Remove customer from current frontend list
   const [removingCustomer, setRemovingCustomer] = useState(null);
@@ -377,7 +394,7 @@ export default function App() {
   // Settings states
   const [managerName, setManagerName] = useState(
     localStorage.getItem("dairyflow_managerName") ||
-      "Dairy Manager"
+    "Dairy Manager"
   );
 
   const [managerEmail, setManagerEmail] = useState(
@@ -804,7 +821,19 @@ export default function App() {
           "FarmMedicine",
           "FarmInventory",
         ].includes(page) && (
-          <FarmExpenses key={page}
+<FarmManagementPage
+            page={page}
+            setPage={setPage}
+            dark={dark}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {page === "FarmExpenses" && (
+          <FarmExpenses
+            key={page}
             page={page}
             setPage={setPage}
             dark={dark}
@@ -828,6 +857,8 @@ export default function App() {
             setNewCustomerPhone={setNewCustomerPhone}
             newCustomerMilk={newCustomerMilk}
             setNewCustomerMilk={setNewCustomerMilk}
+            newCustomerRate={newCustomerRate}
+            setNewCustomerRate={setNewCustomerRate}
             addCustomer={addCustomer}
             removeCustomer={removeCustomer}
             removingCustomer={removingCustomer}
