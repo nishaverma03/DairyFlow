@@ -591,6 +591,7 @@ def scheduled_report_month(now):
 
 
 def send_due_reports(now=None):
+    """Process due work and return seconds until the next useful check."""
     now = (now or datetime.now(IST)).astimezone(IST)
     current = f"{now.year:04d}-{now.month:02d}"
     timestamp = int(now.timestamp())
@@ -603,7 +604,8 @@ def send_due_reports(now=None):
             schedule = db.get(ReportSchedule, "monthly")
             period = schedule.next_month
             if now < period_due(period) or timestamp < schedule.retry_after:
-                return
+                wake_at = max(period_due(period).timestamp(), schedule.retry_after)
+                return max(1, min(3600, wake_at - now.timestamp()))
         year, month = map(int, period.split("-"))
         key = "scheduled:" + period
         try:
@@ -614,7 +616,7 @@ def send_due_reports(now=None):
         with Session(get_engine()) as db:
             dispatch = db.get(ReportDispatch, key)
             if dispatch is None or dispatch.status == "sending":
-                return
+                return 900
             terminal = dispatch.status in {"sent", "unknown"} or dispatch.status == "failed" and dispatch.attempts >= 3
             db.execute(update(ReportSchedule).where(ReportSchedule.id == "monthly", ReportSchedule.next_month == period).values(
                 next_month=next_period(period) if terminal else period,
@@ -624,7 +626,8 @@ def send_due_reports(now=None):
             if dispatch.status != "sent":
                 log.warning("Scheduled report %s needs delivery/configuration review", period)
             if not terminal:
-                return
+                return 900
+    return 900
 
 
 @router.get("/status/{year}/{month}")

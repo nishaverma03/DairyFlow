@@ -16,6 +16,7 @@ import Footer from "./components/layout/Footer.jsx";
 
 import Home from "./pages/Home.jsx";
 import AdministrationPage from "./pages/AdministrationPage.jsx";
+import FarmManagementPage from "./pages/FarmManagementPage.jsx";
 import AdminReceivers from "./pages/AdminReceivers.jsx";
 import AdminAttendance from "./pages/AdminAttendance.jsx";
 import AdminPayments from "./pages/AdminPayments.jsx";
@@ -37,8 +38,9 @@ export default function App() {
     !!savedSession()
   );
 
+  // Show Landing Page first whenever the user is logged out.
   const [showLanding, setShowLanding] = useState(
-    !savedSession() && window.location.hash !== "#/login"
+    !savedSession()
   );
 
   const [dark, setDark] = useState(
@@ -78,6 +80,7 @@ export default function App() {
   const [newCustomerName, setNewCustomerName] = useState("");
   const [newCustomerPhone, setNewCustomerPhone] = useState("");
   const [newCustomerMilk, setNewCustomerMilk] = useState("1");
+  const [newCustomerRate, setNewCustomerRate] = useState("");
 
   // Load customers from backend
   useEffect(() => {
@@ -215,15 +218,20 @@ export default function App() {
     }
 
     try {
-      await apiRequest(`/api/rates/${localDay()}`, {method:"PUT", body:JSON.stringify({rate:nextRate})});
+      await apiRequest(`/api/rates/${localDay()}`, {
+        method: "PUT",
+        body: JSON.stringify({ rate: nextRate })
+      });
     } catch (error) {
       alert(error.message);
       return;
     }
+
     setTodayMilkRate(nextRate);
     setMilkRateInput(String(nextRate));
     setIsEditingMilkRate(false);
   };
+
 
   // Add customer
   const addCustomer = async (event) => {
@@ -232,7 +240,9 @@ export default function App() {
     const name = newCustomerName.trim();
     const phone = newCustomerPhone.trim();
     const milk = Number(newCustomerMilk);
-    const rate = todayMilkRate;
+
+    const customRate =
+      newCustomerRate.trim() === "" ? null : Number(newCustomerRate);
 
     if (!name || !phone) {
       alert(t("Please enter the customer name and phone number."));
@@ -258,6 +268,16 @@ export default function App() {
       return;
     }
 
+    if (
+      customRate !== null &&
+      (!Number.isFinite(customRate) ||
+        customRate < 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(newCustomerRate.trim()))
+    ) {
+      alert("Please enter a valid price with up to 2 decimal places.");
+      return;
+    }
+
     try {
       setCustomerError("");
 
@@ -267,7 +287,7 @@ export default function App() {
           name,
           phone,
           milk,
-          rate,
+          rate: customRate,
         }),
       });
 
@@ -286,6 +306,7 @@ export default function App() {
       setNewCustomerName("");
       setNewCustomerPhone("");
       setNewCustomerMilk("1");
+      setNewCustomerRate("");
 
       alert(t("Customer added successfully!"));
     } catch (error) {
@@ -294,11 +315,13 @@ export default function App() {
     }
   };
 
+
   // Remove customer from current frontend list
   const [removingCustomer, setRemovingCustomer] = useState(null);
 
   const removeCustomer = async (customerId) => {
     if (removingCustomer !== null) return;
+
     const customer = customers.find(
       (item) => item.id === customerId
     );
@@ -317,6 +340,7 @@ export default function App() {
     }
 
     setRemovingCustomer(customerId);
+
     try {
       await apiRequest(`/api/customers/${customerId}`, { method: "DELETE" });
     } catch (error) {
@@ -370,7 +394,7 @@ export default function App() {
   // Settings states
   const [managerName, setManagerName] = useState(
     localStorage.getItem("dairyflow_managerName") ||
-      "Dairy Manager"
+    "Dairy Manager"
   );
 
   const [managerEmail, setManagerEmail] = useState(
@@ -413,12 +437,15 @@ export default function App() {
       } else if (wasSignedIn) {
         setShowLanding(true);
       }
+
       wasSignedIn = !!session;
     }
+
     syncSession();
     window.addEventListener("dairyflow-session", syncSession);
     window.addEventListener("storage", syncSession);
     window.addEventListener("focus", syncSession);
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener("dairyflow-session", syncSession);
@@ -448,6 +475,7 @@ export default function App() {
   // Updated back navigation
   const goBack = () => {
     if (returnToPreviousScreen()) return;
+
     if (page === "Module") {
       setPage("CustomerProfile");
       setModule("");
@@ -583,7 +611,9 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [page, loggedIn]);
 
-  if (!loggedIn && recoveringPassword) return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  if (!loggedIn && recoveringPassword) {
+    return <PasswordRecovery onBack={() => setRecoveringPassword(false)} />;
+  }
 
   // Show Landing Page before Login
   if (!loggedIn && showLanding) {
@@ -626,8 +656,10 @@ export default function App() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (signingIn) return;
+
               setSigningIn(true);
               setLoginError("");
+
               try {
                 await signIn(email.trim(), password);
                 setPassword("");
@@ -696,7 +728,15 @@ export default function App() {
               {signingIn ? t("Signing in…") : t("Sign In")}
             </button>
           </form>
-          <button type="button" disabled={signingIn} onClick={() => setRecoveringPassword(true)} className="w-full mt-5 text-green-800 underline">{t("Forgot password?")}</button>
+
+          <button
+            type="button"
+            disabled={signingIn}
+            onClick={() => setRecoveringPassword(true)}
+            className="w-full mt-5 text-green-800 underline"
+          >
+            {t("Forgot password?")}
+          </button>
 
           <p className="text-center text-sm text-gray-400 mt-6">
             © {new Date().getFullYear()} DairyFlow by Raj Enterprise.{" "}
@@ -781,7 +821,19 @@ export default function App() {
           "FarmMedicine",
           "FarmInventory",
         ].includes(page) && (
-          <FarmExpenses key={page}
+<FarmManagementPage
+            page={page}
+            setPage={setPage}
+            dark={dark}
+            bg={bg}
+            card={card}
+            muted={muted}
+          />
+        )}
+
+        {page === "FarmExpenses" && (
+          <FarmExpenses
+            key={page}
             page={page}
             setPage={setPage}
             dark={dark}
@@ -805,16 +857,18 @@ export default function App() {
             setNewCustomerPhone={setNewCustomerPhone}
             newCustomerMilk={newCustomerMilk}
             setNewCustomerMilk={setNewCustomerMilk}
+            newCustomerRate={newCustomerRate}
+            setNewCustomerRate={setNewCustomerRate}
             addCustomer={addCustomer}
             removeCustomer={removeCustomer}
-              removingCustomer={removingCustomer}
+            removingCustomer={removingCustomer}
             bg={bg}
             card={card}
             muted={muted}
           />
         )}
 
-        {/* Updated: AdminAttendance now fetches and saves its own backend records */}
+        {/* AdminAttendance fetches and saves its own backend records */}
         {page === "AdminAttendance" && (
           <AdminAttendance
             dark={dark}

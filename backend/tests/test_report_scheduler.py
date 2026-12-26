@@ -54,6 +54,25 @@ def test_month_end_and_no_duplicate(email_store):
         assert db.get(mail.ReportDispatch, "scheduled:2026-12").status == "sent"
 
 
+def test_idle_scheduler_sleeps_but_wakes_at_month_end(email_store):
+    _, sent = email_store
+    assert mail.send_due_reports(now(2026, 12, 1)) == 3600
+    assert mail.send_due_reports(now(2026, 12, 31, 23, 54)) == 60
+    assert sent == []
+    assert mail.send_due_reports(now(2026, 12, 31, 23, 55)) == 3600
+    assert len(sent) == 1
+
+
+def test_scheduler_waits_for_persisted_retry(email_store):
+    engine, sent = email_store
+    mail.send_due_reports(now(2026, 12, 1))
+    with Session(engine) as db:
+        db.get(mail.ReportSchedule, "monthly").retry_after = int(now(2027, 1, 1, 0, 10).timestamp())
+        db.commit()
+    assert mail.send_due_reports(now(2027, 1, 1)) == 600
+    assert sent == []
+
+
 def test_restart_after_missed_window_catches_up(email_store):
     _, sent = email_store
     mail.send_due_reports(now(2026, 12, 5))
