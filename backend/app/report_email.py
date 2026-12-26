@@ -4,7 +4,7 @@ import json
 import logging
 import os
 from calendar import monthrange
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 from urllib.error import HTTPError, URLError
@@ -674,11 +674,33 @@ def report_status(year: Year, month: Month, request_id: UUID | None = None):
     return result
 
 
+def next_email_run(now=None):
+    """Read the persisted cursor only after startup or an actual scheduled attempt."""
+    local = (now or datetime.now(IST)).astimezone(IST)
+    with Session(get_engine()) as db:
+        schedule = db.get(ReportSchedule, "monthly")
+        if schedule is None:
+            return period_due(f"{local.year:04d}-{local.month:02d}")
+        due = period_due(schedule.next_month)
+        if due > local:
+            return due
+        retry = datetime.fromtimestamp(schedule.retry_after, IST)
+        # Catch-up, an in-flight dispatch, or a provider rejection: avoid tight loops.
+        return max(local + timedelta(minutes=15), retry)
+
+
 async def monthly_email_loop():
     while True:
+        if not all(os.getenv(name, "").strip() for name in ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]):
+            # Configuration changes require deployment; this wait never touches Neon.
+            await asyncio.sleep(86400)
+            continue
         try:
-            if all(os.getenv(name, "").strip() for name in ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]):
-                await asyncio.to_thread(send_due_reports)
+            # One startup pass preserves the existing restart catch-up behaviour.
+            await asyncio.to_thread(send_due_reports)
+            target = await asyncio.to_thread(next_email_run)
         except Exception:
-            log.warning("Monthly report scheduler failed; it will retry without creating a new dispatch key")
-        await asyncio.sleep(30)
+            log.warning("Monthly report scheduler failed; retrying in 15 minutes without a new dispatch key")
+            target = datetime.now(IST) + timedelta(minutes=15)
+        # Sleep in memory until the real deadline, without querying the database.
+        await asyncio.sleep(max(1, (target - datetime.now(IST)).total_seconds()))

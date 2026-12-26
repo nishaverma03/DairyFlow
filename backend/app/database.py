@@ -6,6 +6,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import URL, create_engine, event, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 BACKEND = Path(__file__).resolve().parents[1]
 load_dotenv(BACKEND / ".env")
@@ -27,7 +28,7 @@ def get_engine():
     if url.get_backend_name() not in {"postgresql", "postgres"}:
         raise ValueError("DATABASE_URL must use SQLite or PostgreSQL")
     url = url.set(drivername="postgresql+pg8000").difference_update_query(["sslmode", "channel_binding"])
-    return create_engine(url, pool_pre_ping=True, connect_args={"ssl_context": ssl.create_default_context()})
+    return create_engine(url, poolclass=NullPool, connect_args={"ssl_context": ssl.create_default_context()})
 
 
 def test_database_connection():

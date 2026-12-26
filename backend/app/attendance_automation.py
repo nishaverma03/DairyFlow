@@ -59,10 +59,20 @@ def mark_missing_absent(engine=None, today=None):
             db.commit()
 
 
+def next_attendance_run(now=None):
+    local = (now or datetime.now(IST)).astimezone(IST)
+    target = local.replace(hour=0, minute=5, second=0, microsecond=0)
+    return target if target > local else target + timedelta(days=1)
+
+
 async def attendance_loop(engine):
+    # Startup catch-up is handled by lifespan. No database polling while waiting.
+    target = next_attendance_run()
     while True:
+        await asyncio.sleep(max(1, (target - datetime.now(IST)).total_seconds()))
         try:
             await asyncio.to_thread(mark_missing_absent, engine)
+            target = next_attendance_run()
         except Exception:
-            log.exception("Automatic attendance failed. Will retry in 60 seconds.")
-        await asyncio.sleep(60)
+            log.exception("Automatic attendance failed. Will retry in 15 minutes.")
+            target = datetime.now(IST) + timedelta(minutes=15)
