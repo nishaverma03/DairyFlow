@@ -61,8 +61,12 @@ def mark_missing_absent(engine=None, today=None):
 
 async def attendance_loop(engine):
     while True:
+        # Startup already ran a catch-up pass. Align later passes to the hour,
+        # including midnight IST, without keeping Neon awake between passes.
+        now = datetime.now(IST)
+        next_hour = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        await asyncio.sleep((next_hour - now).total_seconds())
         try:
             await asyncio.to_thread(mark_missing_absent, engine)
         except Exception:
-            log.exception("Automatic attendance failed. Will retry in 60 seconds.")
-        await asyncio.sleep(60)
+            log.exception("Automatic attendance failed. Will retry next hour.")

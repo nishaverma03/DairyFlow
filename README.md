@@ -41,6 +41,26 @@ With DATABASE_URL empty or unset, the backend creates backend/dairyflow.sqlite3.
 For Neon, set DATABASE_URL and restart. Each database has its own data.
 The API creates its tables on startup. Use one application worker for initial setup.
 
+### Neon monthly allowance exhausted
+
+If Neon shows "Project Dairy Flow is paused after reaching its monthly free plan
+limit", the database provider has suspended the project. Changing passwords,
+restarting Railway, or redeploying the frontend cannot restore that allowance.
+The organization owner must upgrade the affected project for immediate service,
+or wait for the next allowance reset shown in Neon. Preserve the existing database
+and connection URL; creating an empty replacement will not restore customer data.
+
+Deploy the backend scheduler changes in this repository to Railway. Previous
+versions queried every 30/60 seconds, preventing Neon's five-minute idle suspension.
+Use `/health` for Railway and uptime checks, not `/db-test`, which queries the
+database. After Neon resumes, check `/db-test` once, sign in, and verify saved
+customers and attendance. Review project-specific compute usage over the following
+day. Hourly background work reduces idle usage but cannot guarantee a busy app stays
+within its free allowance. Automatic attendance corrections now run within an hour.
+
+See [Neon plan limits](https://neon.com/docs/introduction/plans) and
+[idle suspension](https://neon.com/docs/introduction/scale-to-zero).
+
 Sign in through the backend /api/session endpoint with the configured admin email and password.
 Use the returned JWT in the API documentation Authorize dialog.
 
@@ -69,7 +89,8 @@ The former manager-key login and frontend account list have been removed.
 
 ## Automatic absence
 
-The running backend checks once per minute in Asia/Kolkata time.
+The backend catches up at startup, then checks on each hour in Asia/Kolkata time,
+including midnight. This lets an idle Neon database suspend between checks.
 
 An unmarked date becomes eligible after the date ends plus 24 hours.
 
@@ -79,7 +100,7 @@ Only missing records are inserted. Existing attendance is preserved.
 
 Admins can correct automatic Absent records to Present with actual litres.
 
-A cleared eligible record is queued for the next automatic pass.
+A cleared eligible record is queued for the next hourly automatic pass.
 
 Existing buyers begin tracking on first deployment of this feature.
 
@@ -93,7 +114,10 @@ Keep the Railway backend running for timely marking.
 
 Configure BREVO_API_KEY, REPORT_SENDER_EMAIL (verified in Brevo), and REPORT_ADMIN_EMAIL privately in Railway.
 
-The running backend checks every 30 seconds and sends the current month's Excel report on the final calendar date at 23:55 Asia/Kolkata time.
+The running backend checks at most hourly while waiting and wakes at the saved
+due time to send the current month's Excel report on the final calendar date at
+23:55 Asia/Kolkata time. Rejected sends retry after 15 minutes; database failures
+retry after an hour so an outage does not cause constant database polling.
 
 Keep the backend running for timely delivery. If it is down during the window, the persisted scheduler catches up after restart.
 

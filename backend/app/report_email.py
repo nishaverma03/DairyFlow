@@ -591,6 +591,7 @@ def scheduled_report_month(now):
 
 
 def send_due_reports(now=None):
+    """Process due work and return seconds until the next useful check."""
     now = (now or datetime.now(IST)).astimezone(IST)
     current = f"{now.year:04d}-{now.month:02d}"
     timestamp = int(now.timestamp())
@@ -603,7 +604,8 @@ def send_due_reports(now=None):
             schedule = db.get(ReportSchedule, "monthly")
             period = schedule.next_month
             if now < period_due(period) or timestamp < schedule.retry_after:
-                return
+                wake_at = max(period_due(period).timestamp(), schedule.retry_after)
+                return max(1, min(3600, wake_at - now.timestamp()))
         year, month = map(int, period.split("-"))
         key = "scheduled:" + period
         try:
@@ -614,7 +616,7 @@ def send_due_reports(now=None):
         with Session(get_engine()) as db:
             dispatch = db.get(ReportDispatch, key)
             if dispatch is None or dispatch.status == "sending":
-                return
+                return 900
             terminal = dispatch.status in {"sent", "unknown"} or dispatch.status == "failed" and dispatch.attempts >= 3
             db.execute(update(ReportSchedule).where(ReportSchedule.id == "monthly", ReportSchedule.next_month == period).values(
                 next_month=next_period(period) if terminal else period,
@@ -624,7 +626,8 @@ def send_due_reports(now=None):
             if dispatch.status != "sent":
                 log.warning("Scheduled report %s needs delivery/configuration review", period)
             if not terminal:
-                return
+                return 900
+    return 900
 
 
 @router.get("/status/{year}/{month}")
@@ -676,9 +679,10 @@ def report_status(year: Year, month: Month, request_id: UUID | None = None):
 
 async def monthly_email_loop():
     while True:
+        delay = 3600
         try:
             if all(os.getenv(name, "").strip() for name in ["BREVO_API_KEY", "REPORT_SENDER_EMAIL", "REPORT_ADMIN_EMAIL"]):
-                await asyncio.to_thread(send_due_reports)
+                delay = await asyncio.to_thread(send_due_reports)
         except Exception:
             log.warning("Monthly report scheduler failed; it will retry without creating a new dispatch key")
-        await asyncio.sleep(30)
+        await asyncio.sleep(delay)
